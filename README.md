@@ -25,13 +25,21 @@ https://github.com/ibm-granite/dolomite-engine/
 This is just to make sure I can use granite8b model
 
 ## Pipeline cleaing
-(1) First examine Octo-pack dataset from HF, get stats (e.g., samples numbers, token numbers and etc)
+(1) First examine Octo-pack dataset from HF, get stats (e.g., samples numbers, token numbers , what is ```eos``` token and etc)
 
-(2) Prepare Octo-pack data into a data format consumable by SFT, ideally using ```Question:\n{input}\n\nAnswer:\n{output}<|endoftext|>```
+(2) Prepare Octo-pack data into a data format consumable by SFT, ideally using
+
+```Question:\n{input}\n\nAnswer:\n{output}<|endoftext|>```
 
 Maybe ask Luca to do the eval of this model.
 
-(3) Get the configuration file from s3://nd-bucket/wisdom/ckpt/granite/instruct/it_053124/gbc8b-y271-it-gua-fpgm-cpfta-20240531-140356/transformers_compatible/ckpt_step_849/ for the hyper-params, and train.
+(3) Get the configuration file from 
+
+```bash
+s3://nd-bucket/wisdom/ckpt/granite/instruct/it_053124/gbc8b-y271-it-gua-fpgm-cpfta-20240531-140356/transformers_compatible/ckpt_step_849/
+```
+
+for the hyper-params, and train.
 
 ## Do CodeNet
 (1) Use CodeNet instruction tuning data
