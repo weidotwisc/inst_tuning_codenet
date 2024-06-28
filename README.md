@@ -20,6 +20,8 @@ https://github.com/foundation-model-stack/fms-hf-tuning
 (2) dolomite
 https://github.com/ibm-granite/dolomite-engine/
 
+Seems that I have also used Nicolas's code before at https://github.ibm.com/weiz/instruction_tuning_ansible
+
 # Plans
 ## LoRA + granite8b
 This is just to make sure I can use granite8b model
