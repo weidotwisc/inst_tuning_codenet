@@ -52,6 +52,10 @@ s3://nd-bucket/wisdom/ckpt/granite/instruct/it_053124/gbc8b-y271-it-gua-fpgm-cpf
 ```
 
 for the hyper-params, and train.
+Actually, the HPs are stored in
+```bash
+/nd_bucket/wisdom/ckpt/granite/instruct/it_053124/gbc8b-y271-it-gua-fpgm-cpfta-20240531-140356/ckpt_step_849/training_flags.json
+```
 
 ## Do CodeNet
 (1) Use CodeNet instruction tuning data
