@@ -10,8 +10,18 @@ https://huggingface.co/datasets/bigcode/guanaco-commits
 (3) CodeNet instruction tuning data
 ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
-## Baseline model
+## Model
+### Baseline granite-8bmodel
 https://huggingface.co/ibm-granite/granite-8b-code-base
+### EPT Ansible 8b 
+```bash
+s3://nd-bucket/wisdom/ckpt/ept-ansible/granite-8b-yaml-271/
+```
+### EPT Ansible + IT 8b
+```bash
+s3://nd-bucket/wisdom/ckpt/granite/instruct/it_053124/gbc8b-y271-it-gua-fpgm-cpfta-20240531-140356/transformers_compatible/ckpt_step_849/
+```
+
 
 ## Training pipeline
 (1) SFT
@@ -47,6 +57,8 @@ for the hyper-params, and train.
 (1) Use CodeNet instruction tuning data
 
 (2) Use HumanEval to evaluate it
+
+Note that I have done HumanEval at https://github.ibm.com/weiz/code_llm_eval
 
 ## Use IBM data
 We might use IBM data and dolomite for instruction-tuning on granite8b model and let Luca eval it.
