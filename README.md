@@ -10,6 +10,12 @@ https://huggingface.co/datasets/bigcode/guanaco-commits
 (3) CodeNet instruction tuning data
 ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
+These three tasks: ```"CCG (code generation) "
+"CFC (fixed code)"
+"CRRE (fixed runtime error)" ```
+
+Two languages: ```Java Python```. For now just use CCG and Python
+
 ## Model
 ### Baseline granite-8bmodel
 https://huggingface.co/ibm-granite/granite-8b-code-base
