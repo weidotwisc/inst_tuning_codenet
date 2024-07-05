@@ -1,0 +1,73 @@
+
+import argparse
+import jsonlines
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+def get_parser():
+    parser = argparse.ArgumentParser(description='Generate data from Saurabh CodeNet Instruction Tuning data')
+    # src data dst data
+    parser.add_argument('--src_data_path', type=str, default="/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json", help="source data path")
+    parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft.json", help="output data")
+    # language , task
+    parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
+    parser.add_argument('--task', type=str, default="CCG", help="IT tasks (CCG | CFC | CRRE)")
+    # output data formatting tempate
+    parser.add_argument('--template', type=str, default="sft", help="data formatting template (SFT | dolomite)")
+    # model tokenizer
+    parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
+    return parser
+    
+
+def process_one_item(idx, input_item, language, task, template, tokenizer):
+    result= {}
+    if(template == "sft"):
+        # SFT: Question:\n{input}\n\nAnswer:\n{output}<|endoftext|>
+
+        if(task == "CCG"):
+            assert(input_item['task_name'] == task)
+            # CCG: input = input_item["prefix_instruct"], output = input_item["target"]
+            input = input_item["prefix_instruct"]
+            output = input_item["target"]
+            formatted_string = f"Question:\n{input}\n\nAnswer:\n{output}" + tokenizer.eos_token
+            print(formatted_string)
+            result['idx'] = idx
+            result['id']= input_item["id"]
+            result['output'] = formatted_string
+        else:
+            raise NotImplementedError(f"{task} not implemented yet!")
+
+    elif(template == "dolomite"):
+        raise NotImplementedError("Dolomite template not implemented yet")
+    else:
+        raise NotImplementedError("Unknwon template ", template)
+    return result
+
+def gen_data(src_data_path, dst_data_path, language, task, template, tokenizer):
+    results = []
+    with jsonlines.open(src_data_path) as f:
+        for idx, input_item in enumerate(f.iter()):
+            if(input_item["task_name"] == task):
+                result_item = process_one_item(idx, input_item, language, task, template, tokenizer)
+                results.append(result_item)
+    
+    with jsonlines.open(dst_data_path, 'w') as writer:
+        writer.write_all(results)
+
+
+def main():
+    # step 1 parse
+    parser = get_parser()
+    FLAGS, unparsed = parser.parse_known_args()
+    assert(len(unparsed)==0)
+
+    # step 2 generate data
+    model_path = FLAGS.model_path
+    tokenizer = AutoTokenizer.from_pretrained(model_path)
+    gen_data(FLAGS.src_data_path, FLAGS.dst_data_path, FLAGS.language, FLAGS.task, FLAGS.template, tokenizer)
+
+
+
+    
+
+if __name__ == "__main__":
+    main()
