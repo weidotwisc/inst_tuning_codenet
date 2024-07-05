@@ -11,6 +11,11 @@ pyenv local codenet
 pip install -r resources/uli_requirements.txt
 pip install datasets # maybe later merge it into uli_requirements.txt
 pip install peft # maybe later merge it into uli_requirements.txt
+pip install trl # for 2024-07-05 SFT
+pip install fire # for SFT 
+pip install simpleeval # for SFT
+pip install wheel  # SFT
+pip install flash-attn # SFT 
 ```
 
 # Prepare data
@@ -21,3 +26,40 @@ python data_gen.py
 The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
 The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft.json``` 100k samples. 3 fields: ```idx``` corresponds to the index of source data, ```id``` corresponds to CodeNet ID, ```output``` is the string that is compatible with SFT pipeline.
+
+# Training
+## SFT 
+Assuming an interactive session on CCC
+```bash
+source ~/envs/codenet.profile
+source ~/envs/codenet.profile
+
+# if you want to use one GPU on multi-gpu machine
+export CUDA_VISIBLE_DEVICES=0
+
+MODEL_PATH="ibm-granite/granite-8b-code-base"
+TRAIN_DATA_PATH="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_tiny.json"
+OUTPUT_PATH="/dccstor/weiz/bikinie/codenet_it/debugging/ckpts"
+export PYTHONPATH=.
+python tuning/sft_trainer.py  \
+--max_seq_length 8192 \
+       --response_template "\n\nAnswer:"  \
+       --model_name_or_path $MODEL_PATH  \
+--training_data_path $TRAIN_DATA_PATH  \
+--output_dir $OUTPUT_PATH  \
+--num_train_epochs 1  \
+--per_device_train_batch_size 1  \
+--gradient_accumulation_steps 4  \
+--dataset_text_field "output"   \
+       --learning_rate 1e-5  \
+--evaluation_strategy "no"  \
+--save_strategy "epoch"  \
+--learning_rate 1e-5  \
+--weight_decay 0.  \
+--warmup_ratio 0.03  \
+--lr_scheduler_type "cosine"  \
+--logging_steps 1  \
+--include_tokens_per_second  \
+--packing False 
+```
+
