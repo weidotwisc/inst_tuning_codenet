@@ -62,4 +62,9 @@ python tuning/sft_trainer.py  \
 --include_tokens_per_second  \
 --packing False 
 ```
+Notice that there seems to be bugs in SFT 
 
+https://github.com/foundation-model-stack/fms-hf-tuning/issues/232
+
+
+https://github.com/foundation-model-stack/fms-hf-tuning/issues/231
