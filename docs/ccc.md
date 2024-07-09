@@ -26,6 +26,15 @@ python data_gen.py
 The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
 The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft.json``` 100k samples. 3 fields: ```idx``` corresponds to the index of source data, ```id``` corresponds to CodeNet ID, ```output``` is the string that is compatible with SFT pipeline.
+## Generate Python Codenet Code Generation dataset (classic data format)
+classic data format just has two fields ```input``` and ```output```
+```bash
+python data_gen.py --template classic --dst_data_path /dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic.json
+```
+The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
+
+The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic.json``` 100k samples. 4 fields: ```idx``` corresponds to the index of source data, ```id``` corresponds to CodeNet ID, ```input``` the input with Question and `\n` around, ```output``` is the target.
+
 
 # Training
 ## SFT 
@@ -68,3 +77,5 @@ https://github.com/foundation-model-stack/fms-hf-tuning/issues/232
 
 
 https://github.com/foundation-model-stack/fms-hf-tuning/issues/231
+
+Because the response template rely on the tokens not on the string, we need to figure out how tokenizer tokenize these templates.
