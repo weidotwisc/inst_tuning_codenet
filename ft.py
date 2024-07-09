@@ -19,22 +19,22 @@ device = "cuda"
 def get_parser():
     parser = argparse.ArgumentParser(description='Fine-tuning for Granite8b')
     # model related
-    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-8b-code-base", help="ckpt to fine-tune from")
-    parser.add_argument('--max_length', type=int, default=512, help="max length cutoff in the dataset")
+    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-3b-code-base", help="ckpt to fine-tune from")
+    parser.add_argument('--max_length', type=int, default=2048, help="max length cutoff in the dataset")
     parser.add_argument('--max_new_tokens', type=int, default=1024, help="max new tokens to generate during inference")
     parser.add_argument('--use_flash_attn', action='store_true', help="by default, granite is using SDPA attn, by turning this on, use flash attn; though it might be the same thing")
     # data related
-    parser.add_argument('--train_data_path', type=str, default="/weiz_bucket/data/ansible_customization/infra/train.json", help="training data path")
-    parser.add_argument('--test_data_path', type=str, default="/weiz_bucket/data/ansible_customization/infra/test.json",
+    parser.add_argument('--train_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_test.json", help="training data path")
+    parser.add_argument('--test_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_test.json",
                         help="testing data path")
 
     # data processing related (e.g., tokenization  padding)
     parser.add_argument('--no_padding', action='store_true', help="no padding when turned on, so that virtual tokens + real tokens instead of virtual tokens + pads + real tokens, bsz has to be 1")
-    parser.add_argument('--gradient_accumulation_steps', type=int, default=1, help="accumulate steps before weights update, particularly useful w/ no_padding on")
+    parser.add_argument('--gradient_accumulation_steps', type=int, default=4, help="accumulate steps before weights update, particularly useful w/ no_padding on")
 
     # hyper-param related
-    parser.add_argument('--lr', type=float, default=0.1, help="learning rate")
-    parser.add_argument('--bsz', type=int, default=2, help="batch size")
+    parser.add_argument('--lr', type=float, default=1e-5, help="learning rate")
+    parser.add_argument('--bsz', type=int, default=1, help="batch size")
     parser.add_argument('--num_epochs', type=int, default=5, help="number of epochs")
 
     # PEFT related
@@ -49,7 +49,7 @@ def get_parser():
     parser.add_argument('--lora_alpha', type=int, default=32, help="lora alpha")
     parser.add_argument('--bias', type=str, default="none", help="LoRA bias")
     parser.add_argument('--lora_dropout', type=float, default=0.05, help="Lora Dropout")
-    parser.add_argument('--target_modules', type=str, default="c_attn,c_proj", help="modules to approximate over")
+    parser.add_argument('--target_modules', type=str, default="q_proj,k_proj,v_proj,o_proj,up_proj,down_proj", help="modules to approximate over")
     parser.add_argument('--task_type', type=str, default="CAUSAL_LM", help="task type, TO Check!")
 
     # hardware related

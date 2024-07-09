@@ -7,7 +7,7 @@ def get_parser():
     parser = argparse.ArgumentParser(description='Generate data from Saurabh CodeNet Instruction Tuning data')
     # src data dst data
     parser.add_argument('--src_data_path', type=str, default="/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json", help="source data path")
-    parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft.json", help="output data")
+    parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json", help="output data")
     # language , task
     parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
     parser.add_argument('--task', type=str, default="CCG", help="IT tasks (CCG | CFC | CRRE)")
