@@ -12,7 +12,7 @@ def get_parser():
     parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
     parser.add_argument('--task', type=str, default="CCG", help="IT tasks (CCG | CFC | CRRE)")
     # output data formatting tempate
-    parser.add_argument('--template', type=str, default="sft", help="data formatting template (SFT | dolomite)")
+    parser.add_argument('--template', type=str, default="sft", help="data formatting template (SFT | dolomite | classic)")
     # model tokenizer
     parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
     return parser
@@ -38,6 +38,18 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
 
     elif(template == "dolomite"):
         raise NotImplementedError("Dolomite template not implemented yet")
+    elif(template == "classic"): # added on 2024-07-09 use the classic input output format (which i believe caikit-nlp was using)
+        if(task == "CCG"):
+            assert(input_item['task_name'] == task)
+            # CCG: input = input_item["prefix_instruct"], output = input_item["target"]
+            input = input_item["prefix_instruct"]
+            output = input_item["target"]
+            formatted_input_string = f"Question:\n{input}\n\nAnswer:\n"
+            formatted_output_string=f"{output}" + tokenizer.eos_token
+            result['idx'] = idx
+            result['id']= input_item["id"]
+            result['input'] = formatted_input_string
+            result['output'] = formatted_output_string
     else:
         raise NotImplementedError("Unknwon template ", template)
     return result
