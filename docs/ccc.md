@@ -38,7 +38,7 @@ The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_cla
 
 # Training
 ## SFT 
-Assuming an interactive session on CCC
+Assuming an interactive session on CCC and have checkout SFT code from https://github.com/foundation-model-stack/fms-hf-tuning
 ```bash
 source ~/envs/codenet.profile
 source ~/envs/codenet.profile
@@ -79,3 +79,9 @@ https://github.com/foundation-model-stack/fms-hf-tuning/issues/232
 https://github.com/foundation-model-stack/fms-hf-tuning/issues/231
 
 Because the response template rely on the tokens not on the string, we need to figure out how tokenizer tokenize these templates.
+
+## Weiz LoRA
+```bash
+python ft.py --no_padding
+```
+Using batch size 1 but accumulate 4 times, no padding, learning rate 1e-5
