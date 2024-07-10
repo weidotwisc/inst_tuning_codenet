@@ -10,9 +10,9 @@ def get_parser():
     parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json", help="output data")
     # language , task
     parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
-    parser.add_argument('--task', type=str, default="CCG", help="IT tasks (CCG | CFC | CRRE)")
+    parser.add_argument('--task', type=str, default="GENERAL", help="IT tasks (CCG | CFC | CRRE | GENERAL)") # weiz 2024-07-10 add GENERAL task which takes prefix_instruct+context+suffix_instruct as input
     # output data formatting tempate
-    parser.add_argument('--template', type=str, default="sft", help="data formatting template (SFT | dolomite | classic)")
+    parser.add_argument('--template', type=str, default="classic", help="data formatting template (SFT | dolomite | classic)")
     # model tokenizer
     parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
     return parser
@@ -27,6 +27,15 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             assert(input_item['task_name'] == task)
             # CCG: input = input_item["prefix_instruct"], output = input_item["target"]
             input = input_item["prefix_instruct"]
+            output = input_item["target"]
+            formatted_string = f"Question:\n{input}\n\nAnswer:\n{output}" + tokenizer.eos_token
+            print(formatted_string)
+            result['idx'] = idx
+            result['id']= input_item["id"]
+            result['output'] = formatted_string
+        elif(task == "GENERAL"):
+            # GENERAL: input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]
+            input = input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]
             output = input_item["target"]
             formatted_string = f"Question:\n{input}\n\nAnswer:\n{output}" + tokenizer.eos_token
             print(formatted_string)
@@ -50,6 +59,16 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             result['id']= input_item["id"]
             result['input'] = formatted_input_string
             result['output'] = formatted_output_string
+        elif(task == "GENERAL"):
+            # GENERAL: input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]
+            input = input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]
+            output = input_item["target"]
+            formatted_input_string = f"Question:\n{input}\n\nAnswer:\n"
+            formatted_output_string=f"{output}" + tokenizer.eos_token
+            result['idx'] = idx
+            result['id']= input_item["id"]
+            result['input'] = formatted_input_string
+            result['output'] = formatted_output_string
     else:
         raise NotImplementedError("Unknwon template ", template)
     return result
@@ -58,7 +77,7 @@ def gen_data(src_data_path, dst_data_path, language, task, template, tokenizer):
     results = []
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
-            if(input_item["task_name"] == task):
+            if(input_item["task_name"] == task or task == "GENERAL"): # weiz 2024-07-10, add support for GENERAL task
                 result_item = process_one_item(idx, input_item, language, task, template, tokenizer)
                 results.append(result_item)
     

@@ -13,29 +13,37 @@ import argparse
 import random
 import numpy as np
 
+ft_home = os.getenv('FT_HOME')
+if ft_home is None:
+    print("Error: FT_HOME environment variable is not set.")
+    sys.exit(1)
+
+ft_dataset_home = os.getenv('FT_DATASET_HOME')
+if ft_dataset_home is None:
+    print("Error: FT_DATASET_HOME environment variable is not set.")
+    sys.exit(1)
 
 device = "cuda"
 
 def get_parser():
     parser = argparse.ArgumentParser(description='Fine-tuning for Granite8b')
     # model related
-    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-3b-code-base", help="ckpt to fine-tune from")
+    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-8b-code-base", help="ckpt to fine-tune from")
     parser.add_argument('--max_length', type=int, default=2048, help="max length cutoff in the dataset")
     parser.add_argument('--max_new_tokens', type=int, default=1024, help="max new tokens to generate during inference")
     parser.add_argument('--use_flash_attn', action='store_true', help="by default, granite is using SDPA attn, by turning this on, use flash attn; though it might be the same thing")
     # data related
-    parser.add_argument('--train_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_test.json", help="training data path")
-    parser.add_argument('--test_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_test.json",
-                        help="testing data path")
+    parser.add_argument('--train_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_test.json'), help="training data path")
+    parser.add_argument('--test_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_test.json'), help="testing data path")
 
     # data processing related (e.g., tokenization  padding)
-    parser.add_argument('--no_padding', action='store_true', help="no padding when turned on, so that virtual tokens + real tokens instead of virtual tokens + pads + real tokens, bsz has to be 1")
-    parser.add_argument('--gradient_accumulation_steps', type=int, default=4, help="accumulate steps before weights update, particularly useful w/ no_padding on")
+    parser.add_argument('--padding', action='store_true', help="by default we set padding to false, so we default to no padding") # weiz 2024-07-10 default to no padding
+    parser.add_argument('--gradient_accumulation_steps', type=int, default=4, help="accumulate steps before weights update, particularly useful w/ no_padding on") # weiz 2024-07-10 default is no padding, so we will make accumulation steps to be 4 to make default batch size 4
 
     # hyper-param related
     parser.add_argument('--lr', type=float, default=1e-5, help="learning rate")
-    parser.add_argument('--bsz', type=int, default=1, help="batch size")
-    parser.add_argument('--num_epochs', type=int, default=5, help="number of epochs")
+    parser.add_argument('--bsz', type=int, default=1, help="batch size") # since we default to no padding, bsz should be default to 1 weiz 2024-07-10
+    parser.add_argument('--num_epochs', type=int, default=1, help="number of epochs")
 
     # PEFT related
     parser.add_argument('--peft', type=str, default="lora", help="peft method, [pt|lora]")
@@ -235,17 +243,18 @@ def main():
         tokenizer.pad_token_id = tokenizer.eos_token_id
     ansible_customization_dataset = create_dataset(train_data_path, test_data_path)
 
-    if(FLAGS.no_padding):
-        #assert(FLAGS.bsz == 1) # where there is no padding, we need to make sure batch size is 1
-        train_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['train'], tokenizer, max_length)
-        train_dataset = AnsibleCustomizationDataset(train_dataset)
-        eval_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['test'], tokenizer, max_length)
-        eval_dataset = AnsibleCustomizationDataset(eval_dataset)
-    else:
+    if(FLAGS.padding):
         train_dataset = preprocess_dataset(ansible_customization_dataset['train'], tokenizer, max_length)
         train_dataset = AnsibleCustomizationDataset(train_dataset)
         eval_dataset = preprocess_dataset(ansible_customization_dataset['test'], tokenizer, max_length)
         eval_dataset = AnsibleCustomizationDataset(eval_dataset)
+    else:
+        assert(FLAGS.bsz == 1) # weiz 2024-07-10, turn the assertion back on, where there is no padding, we need to make sure batch size is 1
+        train_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['train'], tokenizer, max_length)
+        train_dataset = AnsibleCustomizationDataset(train_dataset)
+        eval_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['test'], tokenizer, max_length)
+        eval_dataset = AnsibleCustomizationDataset(eval_dataset)
+        
     print("step 1 get dataset done")
 
     # step 2 get dataloader
