@@ -19,8 +19,13 @@ pip install flash-attn==2.5.9.post1  # not sure why flash-attn is so flashy
 
 # Checkout code and run in interactive session
 ```bash
+# step 0 prep the code directory (if neccessary)
 cd /Users/weiz/ibm/vela_on_boarding/
 s3fs weiz-cos-bucket ./weiz_bucket -o url=https://s3.us-east.cloud-object-storage.appdomain.cloud -o passwd_file=./s3fscreds
 cd weiz_bucket/code
 git clone git@github.ibm.com:weiz/inst_tuning_codenet.git # take a long time to clone, stupid cos
+# step 1 run the sample example
+cd /weiz_bucket/code/inst_tuning_codenet/
+source ft.profile
+python ft.py # works perfect
 ```
