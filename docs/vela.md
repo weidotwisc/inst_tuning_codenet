@@ -29,3 +29,9 @@ cd /weiz_bucket/code/inst_tuning_codenet/
 source ft.profile
 python ft.py # works perfect
 ```
+
+# Misc
+## Misc 1 we can git clone inside Vela by 
+```bash
+git clone https://${GIT_PAT}@github.ibm.com/weiz/inst_tuning_codenet.git
+```
