@@ -10,9 +10,10 @@ def get_parser():
     parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json", help="output data")
     # language , task
     parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
-    parser.add_argument('--task', type=str, default="GENERAL", help="IT tasks (CCG | CFC | CRRE | GENERAL)") # weiz 2024-07-10 add GENERAL task which takes prefix_instruct+context+suffix_instruct as input
+    parser.add_argument('--task', type=str, default="GENERAL", help="IT tasks (CCG | CFC | CRRE | GENERAL | PLAY), aka the input format info") # weiz 2024-07-10 add GENERAL task which takes prefix_instruct+context+suffix_instruct as input
+                                       # weiz 2024-07-12 added PLAY task which is experimental Ansible Playbook 
     # output data formatting tempate
-    parser.add_argument('--template', type=str, default="classic", help="data formatting template (SFT | dolomite | classic)")
+    parser.add_argument('--template', type=str, default="classic", help="data formatting template (SFT | dolomite | classic), aka the output format")
     # model tokenizer
     parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
     return parser
@@ -69,6 +70,20 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             result['id']= input_item["id"]
             result['input'] = formatted_input_string
             result['output'] = formatted_output_string
+        elif(task == "PLAY"): # weiz 2024-07-12 support experimental Playbook 
+            # experimental Playbook uses Mixtral output for the prompt part thus its format is 
+            # "Question:\n{prediction}\n\nAnswer:\n```yaml\n{target_clean}```<|endoftext|>"
+            # Note this is only for Ansible dataset
+            prediction = input_item['prediction']
+            target_clean = input_item['target_clean']
+            formatted_input_string = f"Question:\n{prediction}\n\nAnswer:\n"
+            formatted_output_string=f"```yaml\n{target_clean}```" + tokenizer.eos_token
+            result['idx'] = idx
+            result['id']= input_item["id"]
+            result['input'] = formatted_input_string
+            result['output'] = formatted_output_string
+        else:
+            raise NotImplementedError(f"{task} not implemented yet!")
     else:
         raise NotImplementedError("Unknwon template ", template)
     return result
@@ -77,7 +92,7 @@ def gen_data(src_data_path, dst_data_path, language, task, template, tokenizer):
     results = []
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
-            if(input_item["task_name"] == task or task == "GENERAL"): # weiz 2024-07-10, add support for GENERAL task
+            if(input_item["task_name"] == task or task == "GENERAL" or task == "PLAY"): # weiz 2024-07-10, add support for GENERAL task; weiz 2024-07-12 add support for PLAY
                 result_item = process_one_item(idx, input_item, language, task, template, tokenizer)
                 results.append(result_item)
     
