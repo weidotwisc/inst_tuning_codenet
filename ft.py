@@ -1,7 +1,7 @@
 import sys
 
 from transformers import AutoModelForCausalLM, AutoTokenizer, default_data_collator, get_linear_schedule_with_warmup
-from peft import get_peft_config, get_peft_model, PromptTuningInit, PromptTuningConfig, TaskType, PeftType, LoraConfig
+from peft import get_peft_config, get_peft_model, PromptTuningInit, PromptTuningConfig, TaskType, PeftType, LoraConfig, PeftModel
 import torch
 from datasets import load_dataset
 import os
@@ -64,6 +64,8 @@ def get_parser():
     parser.add_argument('--device', type=str, default="cuda", help="force to be on particular device")
     # reproducibility related
     parser.add_argument('--fix_seed', type=int, default=-1, help="fix random seed") # weiz 2024-04-01 for reproducibility
+    # add lora adaptor merge option weiz 2024-07-12 
+    parser.add_argument('--lora_merge', action='store_true', help="When turned on, merge the lora adaptor with the baseline checkpoint")
     return parser
 
 # code taken from https://github.com/huggingface/accelerate/blob/main/src/accelerate/utils/random.py#L31
@@ -310,11 +312,11 @@ def main():
         print("Unknown peft type ", FLAGS.peft)
         sys.exit(-1)
     if(FLAGS.use_flash_attn):
-        model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16, _attn_implementation="flash_attention_2") # note this branch has not been tested yet
+        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16, _attn_implementation="flash_attention_2") # note this branch has not been tested yet
     else:
-        model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16)
+        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16)
 
-    model = get_peft_model(model, peft_config)
+    model = get_peft_model(base_model, peft_config)
     print(model.print_trainable_parameters())
 
     # Step 4 get optimizer
@@ -378,6 +380,13 @@ def main():
         #print(f"{epoch=}: {train_ppl=} {train_epoch_loss=} {eval_ppl=} {eval_epoch_loss=}") # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
         model.save_pretrained("./peft_ckpts/epoch_" + str(epoch+1))
         tokenizer.save_pretrained("./peft_ckpts/epoch_" + str(epoch+1))
+
+    # step 6 weiz 2024-07-12 merge the lora adaptor in the end if the merge flag is on
+    if(FLAGS.lora_merge):
+        merged_model = PeftModel.from_pretrained(base_model, "./peft_ckpts/epoch_" + str(FLAGS.num_epochs))
+        merged_model = merged_model.merge_and_unload()
+        merged_model.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
+        tokenizer.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
 
 
 
