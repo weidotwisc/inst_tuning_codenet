@@ -1,6 +1,6 @@
 This file documents the experiments done on CCC
 
-# install an environment that is compatible to Vela
+# Install an environment that is compatible to Vela
 To install a new virtual environment on CCC at ```/dccstor/weiz``` so that I have lots of space, 
 refer to https://github.ibm.com/weiz/sft#section-41-install-pyenv-to-dccstorweiz-so-that-i-have-more-space-for-pyenv
 
@@ -106,3 +106,16 @@ num_epochs=5
 python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} --lora_merge
 ```
 Using batch size 1 but accumulate 4 times, no padding, learning rate 1e-5, merge lora adaptor w/ base checkpoint.
+
+# Inferencing and Scoring
+## Data post-processing (remote the ```Python\n ... \n``` strings)
+One can refer to [post_process_codenet_data.sh](../post_process_codenet_data.sh)
+```bash
+src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json
+dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_train_pped.json
+src_field=target
+dest_field=target_pp
+language=Python
+task=CCG
+python codenet_postprocess.py --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} --src_field ${src_field} --dest_field ${dest_field} --language $language --task $task
+```
