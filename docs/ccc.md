@@ -109,7 +109,7 @@ Using batch size 1 but accumulate 4 times, no padding, learning rate 1e-5, merge
 
 # Inferencing and Scoring
 ## Data post-processing (remote the ```Python\n ... \n``` strings)
-One can refer to [post_process_codenet_data.sh](../post_process_codenet_data.sh)
+One can refer to [post_process_codenet_data.sh](../post_process_codenet_data.sh) It basically uses a regular expression to remove triple backsticks, Python and newline around the code and write the clean code into a ```dest_field``` (e.g., ```target_pp```)
 ```bash
 src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json
 dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_train_pped.json
