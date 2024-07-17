@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-
 source ~/envs/codenet.profile
 
 # step 1 generate SFT data
@@ -13,7 +12,7 @@ dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_test
 src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_val.json
 dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_val.json
 
-#python data_gen.py --template $template --task $task --language $language --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} 
+python data_gen.py --template $template --task $task --language $language --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} 
 
 # step 2 generate classic data
 template=classic

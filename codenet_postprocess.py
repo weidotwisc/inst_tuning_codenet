@@ -36,6 +36,7 @@ def postprocess(dest_file:str, dest_field:str, src_file:str, src_field:str, lang
                 if(task=="All" or input_item["task_name"] == task):
                     result_item = input_item
                     result_item[dest_field] = process_one_item(input_item[src_field], input_item["language"], input_item["task_name"])
+                    result_item['idx'] = idx
                     results.append(result_item)
     
     with jsonlines.open(dest_file, 'w') as writer:
