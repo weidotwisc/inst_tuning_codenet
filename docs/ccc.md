@@ -49,6 +49,19 @@ The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_t
 
 The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_train.json``` 84488 samples. 3 additonal fields (in addition to the original data): ```idx``` corresponds to the index of source data, ```input``` the input with Question and `\n` around, ```output``` is the target.
 
+## Ansible Instruction Tuning data
+We also support Ansible instruction tuning data generated 
+### General Instruction tuning data
+We use the ````General``` task (i.e. input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]) for this
+
+```bash
+python data_gen.py --src_data_path /dccstor/ai4code-ansible/shared/ansible_wisdom/data/instruction_tuning/aitv3/AITV3.2_22tasks_train.json --dest_data_path /dccstor/weiz/dataset/ansible_it/AITV3.2_22tasks_general_classic_train.json --task GENERAL
+```
+### Playbook
+We consider a particular task ```PLAY```, in which it uses mixtral prediction as a description of task
+```bash
+python data_gen.py --src_data_path /dccstor/weiz/dataset/ansible_it/backgen_mm1_v1.json --dest_data_path /dccstor/weiz/dataset/ansible_it/backgen_mm1_v1_classic_train.json --task PLAY
+```
 
 # Training
 ## SFT 
