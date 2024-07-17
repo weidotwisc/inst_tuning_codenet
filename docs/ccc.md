@@ -95,7 +95,7 @@ https://github.com/foundation-model-stack/fms-hf-tuning/issues/231
 Because the response template rely on the tokens not on the string, we need to figure out how tokenizer tokenize these templates.
 
 ## WeiZ LoRA
-Refer to [../scripts/ccc/run.sh]
+Refer to [run.sh](../scripts/ccc/run.sh)
 ```bash
 source /u/weiwisc/envs/codenet.profile
 source ../../ft.profile
