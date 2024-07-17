@@ -15,4 +15,4 @@ ckpt="ibm-granite/granite-8b-code-base"
 
 num_epochs=1
 
-(python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} > job.stdout) &> job.stderr
+(python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} --lora_merge > job.stdout) &> job.stderr
