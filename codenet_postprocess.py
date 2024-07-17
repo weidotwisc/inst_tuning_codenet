@@ -1,0 +1,57 @@
+'''
+
+'''
+import jsonlines
+import argparse
+import re
+def get_parser():
+    parser = argparse.ArgumentParser(description='Generate data from Saurabh CodeNet Instruction Tuning data')
+    # src data dst data
+    parser.add_argument('--src_data_path', type=str, default="/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json", help="source data path")
+    parser.add_argument('--dest_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_train_pped.json", help="output data path")
+    # src_field, dest_field
+    parser.add_argument('--src_field', type=str, default="target", help="The field in source data")
+    parser.add_argument('--dest_field', type=str, default="target_pp", help="The field in dest data that is going to be appended")
+    # language and task (for now just support python and CCG)
+    parser.add_argument('--language', type=str, default="Python", help="language that we care [Python|All]") 
+    parser.add_argument('--task', type=str, default="CCG", help="tasks that we are [CCG|All]")
+   
+    return parser
+
+
+def process_one_item(src_str:str, language:str, task:str):
+    pattern = r"^```"+re.escape(language)+r"\n(.*)\n```$"
+    if re.fullmatch(pattern, src_str, flags=re.DOTALL):
+        dst_str = re.sub(pattern, r'\1', src_str, flags=re.DOTALL)
+        return dst_str
+    else:
+        print("WARNING: pattern not found in ", src_str)
+        return src_str
+    
+def postprocess(dest_file:str, dest_field:str, src_file:str, src_field:str, language:str, task:str):
+    results = []
+    with jsonlines.open(src_file) as f:
+        for idx, input_item in enumerate(f.iter()):
+            if(language=="All" or input_item["language"]==language):
+                if(task=="All" or input_item["task_name"] == task):
+                    result_item = input_item
+                    result_item[dest_field] = process_one_item(input_item[src_field], input_item["language"], input_item["task_name"])
+                    results.append(result_item)
+    
+    with jsonlines.open(dest_file, 'w') as writer:
+        writer.write_all(results)
+
+
+def main():
+    # step 1 parse
+    parser = get_parser()
+    FLAGS, unparsed = parser.parse_known_args()
+    assert(len(unparsed)==0)
+
+    # step 2 generate data
+    postprocess(FLAGS.dest_data_path, FLAGS.dest_field, FLAGS.src_data_path, FLAGS.src_field, FLAGS.language, FLAGS.task)
+
+
+
+if __name__ == "__main__":
+    main()

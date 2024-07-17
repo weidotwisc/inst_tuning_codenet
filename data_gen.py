@@ -7,10 +7,10 @@ def get_parser():
     parser = argparse.ArgumentParser(description='Generate data from Saurabh CodeNet Instruction Tuning data')
     # src data dst data
     parser.add_argument('--src_data_path', type=str, default="/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json", help="source data path")
-    parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json", help="output data")
+    parser.add_argument('--dst_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_train.json", help="output data")
     # language , task
-    parser.add_argument('--language', type=str, default="python", help="Langauge (Python|Java)")
-    parser.add_argument('--task', type=str, default="GENERAL", help="IT tasks (CCG | CFC | CRRE | GENERAL | PLAY), aka the input format info") # weiz 2024-07-10 add GENERAL task which takes prefix_instruct+context+suffix_instruct as input
+    parser.add_argument('--language', type=str, default="Python", help="Langauge (Python|Java|All)")
+    parser.add_argument('--task', type=str, default="CCG", help="IT tasks (CCG | CFC | CRRE | GENERAL | PLAY), aka the input format info") # weiz 2024-07-10 add GENERAL task which takes prefix_instruct+context+suffix_instruct as input
                                        # weiz 2024-07-12 added PLAY task which is experimental Ansible Playbook 
     # output data formatting tempate
     parser.add_argument('--template', type=str, default="classic", help="data formatting template (SFT | dolomite | classic), aka the output format")
@@ -20,7 +20,7 @@ def get_parser():
     
 
 def process_one_item(idx, input_item, language, task, template, tokenizer):
-    result= {}
+    result= input_item # weiz 2024-07-17, just to keep more information
     if(template == "sft"):
         # SFT: Question:\n{input}\n\nAnswer:\n{output}<|endoftext|>
 
@@ -32,7 +32,6 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             formatted_string = f"Question:\n{input}\n\nAnswer:\n{output}" + tokenizer.eos_token
             print(formatted_string)
             result['idx'] = idx
-            result['id']= input_item["id"]
             result['output'] = formatted_string
         elif(task == "GENERAL"):
             # GENERAL: input_item["prefix_instruct"]+input_item["context"]+input_item["suffix_instruct"]
@@ -41,7 +40,6 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             formatted_string = f"Question:\n{input}\n\nAnswer:\n{output}" + tokenizer.eos_token
             print(formatted_string)
             result['idx'] = idx
-            result['id']= input_item["id"]
             result['output'] = formatted_string
         else:
             raise NotImplementedError(f"{task} not implemented yet!")
@@ -57,7 +55,6 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             formatted_input_string = f"Question:\n{input}\n\nAnswer:\n"
             formatted_output_string=f"{output}" + tokenizer.eos_token
             result['idx'] = idx
-            result['id']= input_item["id"]
             result['input'] = formatted_input_string
             result['output'] = formatted_output_string
         elif(task == "GENERAL"):
@@ -67,7 +64,6 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             formatted_input_string = f"Question:\n{input}\n\nAnswer:\n"
             formatted_output_string=f"{output}" + tokenizer.eos_token
             result['idx'] = idx
-            result['id']= input_item["id"]
             result['input'] = formatted_input_string
             result['output'] = formatted_output_string
         elif(task == "PLAY"): # weiz 2024-07-12 support experimental Playbook 
@@ -79,7 +75,6 @@ def process_one_item(idx, input_item, language, task, template, tokenizer):
             formatted_input_string = f"Question:\n{prediction}\n\nAnswer:\n"
             formatted_output_string=f"```yaml\n{target_clean}```" + tokenizer.eos_token
             result['idx'] = idx
-            result['id']= input_item["id"]
             result['input'] = formatted_input_string
             result['output'] = formatted_output_string
         else:
@@ -93,8 +88,9 @@ def gen_data(src_data_path, dst_data_path, language, task, template, tokenizer):
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
             if(input_item["task_name"] == task or task == "GENERAL" or task == "PLAY"): # weiz 2024-07-10, add support for GENERAL task; weiz 2024-07-12 add support for PLAY
-                result_item = process_one_item(idx, input_item, language, task, template, tokenizer)
-                results.append(result_item)
+                if(language=="All" or input_item["language"] == language): # weiz 2024-07-17 bug fix, as I forgot to filter language
+                    result_item = process_one_item(idx, input_item, input_item["language"], task, template, tokenizer)
+                    results.append(result_item)
     
     with jsonlines.open(dst_data_path, 'w') as writer:
         writer.write_all(results)
