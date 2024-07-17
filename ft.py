@@ -33,7 +33,7 @@ def get_parser():
     parser.add_argument('--max_new_tokens', type=int, default=1024, help="max new tokens to generate during inference")
     parser.add_argument('--use_flash_attn', action='store_true', help="by default, granite is using SDPA attn, by turning this on, use flash attn; though it might be the same thing")
     # data related
-    parser.add_argument('--train_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_test.json'), help="training data path")
+    parser.add_argument('--train_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_train.json'), help="training data path")
     parser.add_argument('--test_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_test.json'), help="testing data path")
 
     # data processing related (e.g., tokenization  padding)
