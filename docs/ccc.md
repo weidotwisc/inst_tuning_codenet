@@ -21,7 +21,7 @@ pip install flash-attn # SFT
 Update (2024-07-17), eventually, I reached to a stable requirements.txt at [ccc_codenet_requirements.txt](../resources/ccc_codenet_requirements.txt)
 
 # Prepare data
-One can refer to [gen_data_codenet_it_python_ccg.sh](./gen_data_codenet_it_python_ccg.sh) for the following discussion
+One can refer to [gen_data_codenet_it_python_ccg.sh](../gen_data_codenet_it_python_ccg.sh) for the following discussion
 ## Generate Python Codenet Code Generation dataset (SFT data format)
 ```bash
 template=sft
@@ -61,7 +61,7 @@ source ~/envs/codenet.profile
 export CUDA_VISIBLE_DEVICES=0
 
 MODEL_PATH="ibm-granite/granite-8b-code-base"
-TRAIN_DATA_PATH="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_tiny.json"
+TRAIN_DATA_PATH="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json"
 OUTPUT_PATH="/dccstor/weiz/bikinie/codenet_it/debugging/ckpts"
 export PYTHONPATH=.
 python tuning/sft_trainer.py  \
