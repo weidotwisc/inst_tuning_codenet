@@ -18,22 +18,36 @@ pip install wheel  # SFT
 pip install flash-attn # SFT 
 ```
 
+Update (2024-07-17), eventually, I reached to a stable requirements.txt at [ccc_codenet_requirements.txt](../resources/ccc_codenet_requirements.txt)
+
 # Prepare data
+One can refer to [gen_data_codenet_it_python_ccg.sh](./gen_data_codenet_it_python_ccg.sh) for the following discussion
 ## Generate Python Codenet Code Generation dataset (SFT data format)
 ```bash
-python data_gen.py
+template=sft
+task=CCG
+language=Python
+src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json
+dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json
+python data_gen.py --template $template --task $task --language $language --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} 
 ```
 The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
-The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft.json``` 100k samples. 3 fields: ```idx``` corresponds to the index of source data, ```id``` corresponds to CodeNet ID, ```output``` is the string that is compatible with SFT pipeline.
+The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_sft_train.json``` 84488 samples. 2 additional fields (in addition to the original data): ```idx``` corresponds to the index of source data, ```output``` is the string that is compatible with SFT pipeline.
+
 ## Generate Python Codenet Code Generation dataset (classic data format)
 classic data format just has two fields ```input``` and ```output```
 ```bash
-python data_gen.py --template classic --dst_data_path /dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic.json
+template=classic
+task=CCG
+language=Python
+src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json
+dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_${template}_train.json
+python data_gen.py --template $template --task $task --language $language --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} 
 ```
 The source data is from ```/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json```
 
-The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic.json``` 100k samples. 4 fields: ```idx``` corresponds to the index of source data, ```id``` corresponds to CodeNet ID, ```input``` the input with Question and `\n` around, ```output``` is the target.
+The output is at ```/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_classic_train.json``` 84488 samples. 3 additonal fields (in addition to the original data): ```idx``` corresponds to the index of source data, ```input``` the input with Question and `\n` around, ```output``` is the target.
 
 
 # Training
