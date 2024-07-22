@@ -66,6 +66,8 @@ def get_parser():
     parser.add_argument('--fix_seed', type=int, default=-1, help="fix random seed") # weiz 2024-04-01 for reproducibility
     # add lora adaptor merge option weiz 2024-07-12 
     parser.add_argument('--lora_merge', action='store_true', help="When turned on, merge the lora adaptor with the baseline checkpoint")
+    # weiz 2024-07-22 add reporting training loss and eval loss
+    parser.add_argument('--report_file', type=str, default="./report.csv", help="A report file that records training losses and eval losses per epoch")
     return parser
 
 # code taken from https://github.com/huggingface/accelerate/blob/main/src/accelerate/utils/random.py#L31
@@ -329,9 +331,12 @@ def main():
 
     # step 5 train and evaluate
     model = model.to(device)
+    training_losses=[] # weiz 2024-07-22 add support for recording training_losses
+    eval_losses=[]
     for epoch in range(num_epochs):
         model.train()
         total_loss = 0
+        batch_per_epoch = 0
         for step, batch in enumerate(tqdm(train_dataloader)):
             batch = {k: v.to(device) for k, v in batch.items()}
             outputs = model(
@@ -340,6 +345,7 @@ def main():
             if not torch.isnan(loss): # weiz 2024-04-02 handling NaN loss
                 batch_loss = loss.detach().float().item()
                 total_loss += batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
+                batch_per_epoch += 1
                 seq_len = batch['input_ids'].shape[-1]
                 print(f"Training: {batch_loss=} {seq_len=} lr=", lr_scheduler.get_lr()[0])
                 loss.backward()
@@ -353,9 +359,11 @@ def main():
                 optimizer.step()
                 lr_scheduler.step()
                 optimizer.zero_grad()
+        training_losses.append(total_loss/batch_per_epoch)
 
         model.eval()
         eval_loss = 0
+        eval_batch_per_epoch = 0
         eval_preds = []
         for step, batch in enumerate(tqdm(eval_dataloader)):
             batch = {k: v.to(device) for k, v in batch.items()}
@@ -365,6 +373,7 @@ def main():
             if not torch.isnan(loss): # weiz 2024-04-03 handle NaN loss
                 batch_loss = loss.detach().float().item()
                 eval_loss += batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
+                eval_batch_per_epoch += 1
                 seq_len=batch['input_ids'].shape[-1]
                 print(f"Evaluating: {batch_loss=} {seq_len=}")
                 # eval_preds.extend(
@@ -372,7 +381,7 @@ def main():
                 # )
             # for pred in eval_preds:
             # print(pred)
-
+        eval_losses.append(eval_loss / eval_batch_per_epoch)
         eval_epoch_loss = eval_loss / len(eval_dataloader)
         #eval_ppl = torch.exp(eval_epoch_loss)
         train_epoch_loss = total_loss / len(train_dataloader)
@@ -387,6 +396,16 @@ def main():
         merged_model = merged_model.merge_and_unload()
         merged_model.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
         tokenizer.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
+    
+    # step 7 write training losses and eval losses to report file weiz-2024-07-22
+    assert(len(training_losses) == len(eval_losses))
+    assert(num_epochs == len(training_losses))
+    with open(FLAGS.report_file, 'w') as file:
+        # Write the header
+        file.write("Epoch\tTraining loss\tEval loss\n")
+        # Write the data rows
+        for epoch in range(num_epochs):
+            file.write(f"{epoch+1}\t{training_losses[epoch]}\t{eval_losses[epoch]}\n")
 
 
 
