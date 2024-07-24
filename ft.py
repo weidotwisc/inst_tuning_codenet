@@ -46,7 +46,7 @@ def get_parser():
     parser.add_argument('--num_epochs', type=int, default=1, help="number of epochs")
 
     # PEFT related
-    parser.add_argument('--peft', type=str, default="lora", help="peft method, [pt|lora]")
+    parser.add_argument('--peft', type=str, default="full", help="peft method, [pt|lora|full]") # weiz 2024-07-24, bring in the changes from https://github.ibm.com/weiz/pt_ans_cus/blob/main/ansible_pt_train.py to support full
 
     # PromptTuning related
     parser.add_argument('--pt_init', type=str, default="text", help="text or random")
@@ -310,6 +310,8 @@ def main():
             lora_dropout=FLAGS.lora_dropout,
             bias = FLAGS.bias,
         )
+    elif(FLAGS.peft == "full"): # weiz 2024-07-24
+        pass # full do nothing
     else:
         print("Unknown peft type ", FLAGS.peft)
         sys.exit(-1)
@@ -318,7 +320,8 @@ def main():
     else:
         base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16)
 
-    model = get_peft_model(base_model, peft_config)
+    if(FLAGS.peft != "full"): # weiz 2024-07-24
+        model = get_peft_model(base_model, peft_config)
     print(model.print_trainable_parameters())
 
     # Step 4 get optimizer
@@ -391,7 +394,7 @@ def main():
         tokenizer.save_pretrained("./peft_ckpts/epoch_" + str(epoch+1))
 
     # step 6 weiz 2024-07-12 merge the lora adaptor in the end if the merge flag is on
-    if(FLAGS.lora_merge):
+    if(FLAGS.peft=="lora" and FLAGS.lora_merge):
         merged_model = PeftModel.from_pretrained(base_model, "./peft_ckpts/epoch_" + str(FLAGS.num_epochs))
         merged_model = merged_model.merge_and_unload()
         merged_model.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
