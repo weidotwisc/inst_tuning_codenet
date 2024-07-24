@@ -121,7 +121,7 @@ python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${
 Using batch size 1 but accumulate 4 times, no padding, learning rate 1e-5, merge lora adaptor w/ base checkpoint.
 
 # Inferencing and Scoring
-## Data post-processing (remote the \`\`\`Python\n ... \n\`\`\` strings)
+## Data post-processing (remove the \`\`\`Python\n ... \n\`\`\` strings)
 One can refer to [post_process_codenet_data.sh](../post_process_codenet_data.sh) It basically uses a regular expression to remove triple backsticks, Python and newline around the code and write the clean code into a ```dest_field``` (e.g., ```target_pp```)
 ```bash
 src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json
@@ -131,4 +131,30 @@ dest_field=target_pp
 language=Python
 task=CCG
 python codenet_postprocess.py --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} --src_field ${src_field} --dest_field ${dest_field} --language $language --task $task
+```
+## Scoring (python only)
+```bash
+src_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_val_pped.json
+dest_data_path=/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_val_pped_score.json
+test_io_dir=/dccstor/weiz/dataset/Project_CodeNet/derived/input_output/data
+code_field=target_pp
+python codenet_scoring.py --src_data_path $src_data_path --dest_data_path $dest_data_path --test_io_dir $test_io_dir --code_field $code_field
+```
+The scoring system is the following:
+```
+ 0 -- correct
+ 1 -- syntax error
+ 2 -- hang
+ 3 -- wrong output
+```
+One useful jq tip when we want to examine the failed test corresponding field (e.g., when the program hangs, and problem id) is:
+```bash
+jq -r 'select(.score == 2) | .path' /dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_val_pped_score.json
+```
+
+Notice that I feel most of them time it failed because some of these programs were running w/ Python 2.x
+e.g.,
+```bash
+print result # legit in python 2 not python 3, syntax error
+raw_input() # only legit in python 2 not python 3, hang (or cannot get input)
 ```
