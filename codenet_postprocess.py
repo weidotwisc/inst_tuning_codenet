@@ -1,11 +1,11 @@
 '''
-
+Post-process model inference of CodeNet dataset, e.g., strip off backticks
 '''
 import jsonlines
 import argparse
 import re
 def get_parser():
-    parser = argparse.ArgumentParser(description='Generate data from Saurabh CodeNet Instruction Tuning data')
+    parser = argparse.ArgumentParser(description='Post-process model inference of CodeNet dataset, e.g., strip off backticks')
     # src data dst data
     parser.add_argument('--src_data_path', type=str, default="/dccstor/ai4code-ansible/shared/CodeNet/instruction_tuning/CITV3.3_200k_3tasks_train.json", help="source data path")
     parser.add_argument('--dest_data_path', type=str, default="/dccstor/weiz/dataset/codenet_it/citv3.3_200k_python_ccg_train_pped.json", help="output data path")
