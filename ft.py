@@ -1,6 +1,7 @@
 import sys
 
 from transformers import AutoModelForCausalLM, AutoTokenizer, default_data_collator, get_linear_schedule_with_warmup
+from transformers.optimization import get_cosine_with_min_lr_schedule_with_warmup
 from peft import get_peft_config, get_peft_model, PromptTuningInit, PromptTuningConfig, TaskType, PeftType, LoraConfig, PeftModel
 import torch
 from datasets import load_dataset
@@ -42,8 +43,14 @@ def get_parser():
 
     # hyper-param related
     parser.add_argument('--lr', type=float, default=1e-5, help="learning rate")
+    parser.add_argument('--wd', type=float, default=0.01, help="weight decay for AdamW optimizer") # weiz 2024-07-24, to algin with Matt
+    parser.add_argument('--beta1', type=float, default=0.9, help="AdamW beta1") # weiz 2024-07-24 to align with Matt
+    parser.add_argument('--beta2', type=float, default=0.999, help="AdamW beta2") # weiz 2024-07-24 to align with Matt
+    parser.add_argument('--eps', type=float, default=1e-8, help="AdawW eps") # weiz 2024-07-24 to align with Matt
     parser.add_argument('--bsz', type=int, default=1, help="batch size") # since we default to no padding, bsz should be default to 1 weiz 2024-07-10
     parser.add_argument('--num_epochs', type=int, default=1, help="number of epochs")
+    parser.add_argument('--lr_scheme', type=str, default="weiz", help="learning rate scheduling scheme [weiz|matt]") # weiz 2024-07-24 add support for Matt Stallone's scheme
+    parser.add_argument('--grad_clipping', type=float, default=-1 ,help="gradient clipping max norm, when using a negative value means no gradient clipping") # weiz 2024-07-24 to allign with Matt, we have a paper that says Adam automatically adjust norm of gradients, so clipping is not really necessary, but oh well
 
     # PEFT related
     parser.add_argument('--peft', type=str, default="full", help="peft method, [pt|lora|full]") # weiz 2024-07-24, bring in the changes from https://github.ibm.com/weiz/pt_ans_cus/blob/main/ansible_pt_train.py to support full
@@ -322,15 +329,31 @@ def main():
 
     if(FLAGS.peft != "full"): # weiz 2024-07-24
         model = get_peft_model(base_model, peft_config)
-    print(model.print_trainable_parameters())
+        print(model.print_trainable_parameters())
+    else:
+        model = base_model
+    
 
-    # Step 4 get optimizer
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
-    lr_scheduler = get_linear_schedule_with_warmup(
-        optimizer=optimizer,
-        num_warmup_steps=0,
-        num_training_steps=(len(train_dataloader) * num_epochs / FLAGS.gradient_accumulation_steps), # weiz 2024-03-29 hand gradient_accumulation_steps
-    )
+
+    # Step 4 get optimizer and learning rate scheduler
+    betas=(FLAGS.beta1, FLAGS.beta2)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, betas=betas, eps=FLAGS.eps, weight_decay=FLAGS.wd) # weiz 2024-07-24, to align w/ Matt
+    if(FLAGS.lr_scheme == "weiz"):
+        lr_scheduler = get_linear_schedule_with_warmup(
+            optimizer=optimizer,
+            num_warmup_steps=0,
+            num_training_steps=(len(train_dataloader) * num_epochs / FLAGS.gradient_accumulation_steps), # weiz 2024-03-29 hand gradient_accumulation_steps
+        )
+    elif(FLAGS.lr_scheme == "matt"):
+        lr_scheduler = get_cosine_with_min_lr_schedule_with_warmup(
+            optimizer=optimizer,
+            num_warmup_steps=200,
+            min_lr_rate=0.1,
+            num_training_steps=(len(train_dataloader) * num_epochs / FLAGS.gradient_accumulation_steps)
+        )
+    else:
+        print("Unknown learning rate scheme ", FLAGS.lr_scheme)
+        sys.exit(-1)
 
     # step 5 train and evaluate
     model = model.to(device)
@@ -351,6 +374,7 @@ def main():
                 batch_per_epoch += 1
                 seq_len = batch['input_ids'].shape[-1]
                 print(f"Training: {batch_loss=} {seq_len=} lr=", lr_scheduler.get_lr()[0])
+                loss = loss / FLAGS.gradient_accumulation_steps # weiz 2024-07-24, could be a bug fix, previously I didn't scale the loss, that is essentially increased lr by a factor of gradient_accumulation_steps
                 loss.backward()
             else:
                 seq_len = batch['input_ids'].shape[-1]
@@ -359,6 +383,8 @@ def main():
             if ((real_step) % FLAGS.gradient_accumulation_steps == 0 or (
                     real_step == len(train_dataloader))):  # weiz 2024-03-29, handle gradient_accumulation_steps
                 print(f"{real_step=}")
+                if(FLAGS.grad_clipping > 0): # weiz 2024-07-24, handle gradient clipping, to align with Matt
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), FLAGS.grad_clipping)
                 optimizer.step()
                 lr_scheduler.step()
                 optimizer.zero_grad()
