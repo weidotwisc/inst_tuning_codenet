@@ -2,8 +2,9 @@ Granite 3B Code Initial Experiments
 
 
 # Experiment (I) 
-This experiment follows Matthew Stallone's recipe and conducts initial Codenet instruction-tuning experiments on top of granite3b code model
-## Model
+This experiment follows Matthew Stallone's recipe and conducts initial Codenet instruction-tuning experiments on top of granite3b code model, on all languages and all tasks.
+
+## Base Model
 ```
 ibm-granite/granite-3b-code-base
 ```
@@ -80,4 +81,45 @@ gradient_accumulation_steps=128
 lr_scheme=weiz
 peft=full
 python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} --wd ${wd} --lr ${lr} --beta1 ${beta1} --beta2 ${beta2} --eps ${eps} --grad_clipping ${grad_clipping} --bsz ${bsz} --gradient_accumulation_steps ${gradient_accumulation_steps} --lr_scheme ${lr_scheme} --peft ${peft}
+```
+
+# Experiment (II) 
+This experiment follows Matthew Stallone's recipe and conducts initial Codenet instruction-tuning experiments on top of granite3b code model, on Python only and all tasks.
+
+## Base Model
+```
+ibm-granite/granite-3b-code-base
+```
+
+## Data
+### Original data (on CCC)
+```
+CITV4.1_1M_4tasks_python_train_filtered_majority_voting.jsonl
+```
+It contains 32812 Python programs and has many tasks
+
+### Massages original data to general and classic data format that can be consumed by my training pipeline
+Using follow bash script at ```/dccstor/weiz/dataset/codenet_it/g3bcode_init_python/gen_data.sh```
+```bash
+#!/usr/bin/env bash                                                                                                                                          source ~/envs/codenet.profile
+source /dccstor/weiz/inst_tuning_codenet/ft.profile
+template=classic
+task=GENERAL
+language=Python
+src_data_path=/dccstor/ai4code-ansible/shared/CodeNet/training_data/CITV4_1M_4tasks/CITV4.1_1M_4tasks_python_train_filtered_majority_voting.jsonl
+dest_data_path=/dccstor/weiz/dataset/codenet_it/g3bcode_init_python/32k_python.jsonl
+model_path="ibm-granite/granite-3b-code-base"
+python ${FT_HOME}/data_gen.py --template $template --task $task --language $language --src_data_path ${src_data_path} --dest_data_path ${dest_data_path} --model_path ${model_path}
+```
+After that, I will make (or fake) my train split and test split
+```bash
+cd /dccstor/weiz/dataset/codenet_it/g3bcode_init_python/
+cp 32k_python.jsonl 32k_python_train.jsonl
+shuf 32k_python.jsonl | head -n 1000 > 32k_python_test.jsonl
+```
+
+As a sanity check, I did
+```bash
+$ cat 32k_python.jsonl | jq .language | sort -n | uniq
+"Python"
 ```
