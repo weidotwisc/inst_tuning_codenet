@@ -82,6 +82,29 @@ lr_scheme=weiz
 peft=full
 python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} --wd ${wd} --lr ${lr} --beta1 ${beta1} --beta2 ${beta2} --eps ${eps} --grad_clipping ${grad_clipping} --bsz ${bsz} --gradient_accumulation_steps ${gradient_accumulation_steps} --lr_scheme ${lr_scheme} --peft ${peft}
 ```
+## Eval model (using IBM's bigcode-evaluation-harness)
+```bash
+git clone git@github.ibm.com:ai-models-architectures/bigcode-evaluation-harness.git
+cd bigcode-evaluation-harness
+sed -i '17d' main.py # remove the import ibm_models as _  line
+cp /dccstor/weiz/bikinie/codenet_it/2024-07-25/weiz/bigcode-evaluation-harness/run.sh ./
+cp /dccstor/weiz/bikinie/codenet_it/2024-07-25/weiz/bigcode-evaluation-harness/launch.sh ./
+```
+Notice the ```run.sh``` looks like this:
+```bash
+#!/usr/bin/env bash
+source ~/envs/codenet.profile
+num_epochs=3
+for ((i = 1; i <= num_epochs; i++))
+do
+    parent_dir="$(dirname "$(pwd)")"
+    ckpt_path="$parent_dir/inst_tuning_codenet/scripts/ccc/peft_ckpts/epoch_${i}"
+    save_result_path="evaluation_results_epoch${i}.json"
+    accelerate launch main.py --model ${ckpt_path} --metric_output_path ${save_result_path} --tasks humanevalsynthesize-python --allow_code_execution --prompt octocoder_ibm  --precision bf16 --max_new_tokens 512 --batch_size 1 --n_samples 1 --do_sample False --trust_remote_code --save_generations
+done
+```
+
+
 
 # Experiment (II) 
 This experiment follows Matthew Stallone's recipe and conducts initial Codenet instruction-tuning experiments on top of granite3b code model, on Python only and all tasks.
