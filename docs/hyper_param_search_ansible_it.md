@@ -117,4 +117,4 @@ run_rank32_alpha32_epoch1 0.26406086646718907
 run_rank8_alpha32_epoch1 0.2648094992572442
 run_rank16_alpha32_epoch1 0.26493434512522074
 ```
-So we should use rank 8, alpha 128 and epoch 10.
+So we should use ```rank 8, alpha 128 and epoch 10```.
