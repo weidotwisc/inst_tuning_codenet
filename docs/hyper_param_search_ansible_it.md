@@ -119,7 +119,7 @@ run_rank16_alpha32_epoch1 0.26493434512522074
 ```
 So we should use ```rank 8, alpha 128 and epoch 10```.
 
-# Run 4 Ansible IT jobs
+# Run Ansible IT job on Vela
 ## Ansible IT : weiz-g8b-code-base-ept-ansible-it
 ```bash
 # step 1 on mac, create workspace directory
