@@ -118,3 +118,102 @@ run_rank8_alpha32_epoch1 0.2648094992572442
 run_rank16_alpha32_epoch1 0.26493434512522074
 ```
 So we should use ```rank 8, alpha 128 and epoch 10```.
+
+# Run 4 Ansible IT jobs
+## Ansible IT : weiz-g8b-code-base-ept-ansible-it
+```bash
+# step 1 on mac, create workspace directory
+mkdir -p ~/ibm/vela_on_boarding/weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it
+cd ~/ibm/vela_on_boarding/weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it
+# step 2 copy code (notice git clone usually fails on cos bucket)
+cp -r /tmp/inst_tuning_codenet ./
+# step 3 edit inst_tuning_code/scripts/vela/run.sh to (see below section)
+/Users/weiz/ibm/vela_on_boarding/weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it/inst_tuning_codenet/scripts/vela/run.sh
+# step 4 create job.yaml (see below section)
+/Users/weiz/ibm/vela_on_boarding/weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it/job.yml
+# step 5 launch job
+helm template -f job.yml ~/ibm/vela_on_boarding/enqueue-job/chart | tee my-appwrapper.yaml | oc create -f -
+```
+
+## run.sh
+```bash
+#!/usr/bin/env bash
+source /app/mV/bin/activate
+source ../../ft.profile
+# Ansible IT
+train_data_path="${FT_DATASET_HOME}/ansible_it/backgen_mm1_v1_classic_train.json"
+test_data_path="${FT_DATASET_HOME}/ansible_it/backgen_mm1_v1_classic_test.json"
+ckpt="/nd_bucket/wisdom/ckpt/ept-ansible/granite-8b-yaml-271/"
+num_epochs=10
+alpha=128
+rank=8
+(python ${FT_HOME}/ft.py --train_data_path ${train_data_path} --test_data_path ${test_data_path} --ckpt ${ckpt} --num_epochs ${num_epochs} --lora_merge --peft lora --num_epochs ${num_epochs} --r ${rank} --lora_alpha ${alpha} > job.stdout) &> job.stderr
+```
+
+## job.yml
+```bash
+# Job name and namespace
+namespace: code
+jobName: weiz-g8b-code-base-ept-ansible-it
+priority: "default-priority"
+disableRequeuing: true
+
+# added label
+customLabels:
+  - key: "project-name"
+    value: "wca4a"
+
+# Container image to be used
+#    Checkout https://github.com/foundation-model-stack/base-images/pkgs/container/base for other publicly available pytorch-nightly images
+#containerImage: ghcr.io/foundation-model-stack/base:pytorch-latest-nightly-20230126
+# Use Nicolas' container image
+imagePullSecrets:
+  - name: all-icr-io
+containerImage:  us.icr.io/cil15-shared-registry/nd/megatron:1
+
+
+# Runtime hardware specifications
+numPods: 1
+numCpusPerPod: 1
+numGpusPerPod: 1
+totalMemoryPerPod: 1024Gi
+
+# Set up the environment
+environmentVariables:
+  - name: GIT_PAT
+    secret:
+      key: accesstoken
+      name: weiz-git-access
+  
+
+# Commands
+setupCommands:
+    # - apt-get install -y emacs
+    - python3.11 -m venv mV
+    - . mV/bin/activate
+    - pip install --upgrade pip
+    - pip install -r /weiz_bucket/code/inst_tuning_codenet/resources/ccc_codenet_requirements.txt
+    - pip install flash-attn==2.5.9.post1
+    - cd /weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it/inst_tuning_codenet/scripts/vela
+    - ./run.sh
+
+
+# Volumes
+volumes:
+    - name: wca4a-storage-pvc
+      claimName: wca4a-storage-pvc
+      mountPath: /dccstor
+
+    - name: nd-storage
+      claimName: nd-pvc-perf
+      mountPath: /nd_bucket
+
+    - name: scratch
+      claimName: weiz-storage-pvc
+      mountPath: "/weiz_bucket"
+    
+
+mainProgram: test.py
+```
+
+
