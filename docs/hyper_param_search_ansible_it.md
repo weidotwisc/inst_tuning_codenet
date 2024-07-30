@@ -120,6 +120,19 @@ run_rank16_alpha32_epoch1 0.26493434512522074
 So we should use ```rank 8, alpha 128 and epoch 10```.
 
 # Run Ansible IT job on Vela
+The workspace directory (weiz_bucket/bikinie/ansible_it/2024-07-30/g8b-code-base-ept-it) looks like this:
+```bash
+.
+├── inst_tuning_codenet
+│   ├── scripts
+│   │   └── vela
+│   │       └── run.sh
+│   
+├── job.yml
+
+```
+We first copy the code  ```inst_tuning_codenet``` to workspace, then in ```run.sh``` we specify the running parameters and data directories, then we have a ```job.yml``` that specifies the Vela job which calls the ```run.sh```
+
 ## Ansible IT : weiz-g8b-code-base-ept-ansible-it
 ```bash
 # step 1 on mac, create workspace directory
