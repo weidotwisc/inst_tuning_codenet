@@ -73,4 +73,10 @@ Note that I have done HumanEval at https://github.ibm.com/weiz/code_llm_eval
 ## Use IBM data
 We might use IBM data and dolomite for instruction-tuning on granite8b model and let Luca eval it.
 
-
+# Evaluation
+## humaneval
+https://github.ibm.com/ai-models-architectures/bigcode-evaluation-harness
+```bash
+git clone git@github.ibm.com:ai-models-architectures/bigcode-evaluation-harness.git
+```
+Remove the 17th line in main.py
