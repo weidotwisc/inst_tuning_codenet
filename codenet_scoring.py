@@ -4,7 +4,7 @@ This system only targets Python program for now.
 For each program, the following scoring system is used:
     0 -- correct
     1 -- syntax error
-    2 -- hang
+    2 -- hang or produced no output (e.g., called an non-existing method)
     3 -- wrong output
 '''
 
@@ -13,6 +13,7 @@ import argparse
 import ast, traceback
 import os
 import subprocess
+import contextlib
 def get_parser():
     parser = argparse.ArgumentParser(description='Score codenet model inference reults')
     # src data dst data
@@ -29,11 +30,10 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
     with open(tmp_py_file, "w") as f:
         f.write(code_as_string)
     try:
-        ast.parse(code_as_string)
+        with contextlib.redirect_stderr(None):
+            ast.parse(code_as_string)   
     except SyntaxError:
         return 1
-   
-
     ## step 2 run the code and see if it hangs
     input_file_path = os.path.join(test_io_dir, problem_id, "input.txt")
     expected_output_file_path = os.path.join(test_io_dir, problem_id, "output.txt")
@@ -46,7 +46,7 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
 
     # Check if output.txt is empty
     if os.path.getsize(output_file) == 0:
-        print("Python code.py hung or produced no output.")
+        #print("Python code.py hung or produced no output.")
         return 2
     else:
         diff_command = f"diff {output_file} {expected_output_file_path}"
@@ -59,21 +59,20 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
     
         # Check if the diff command succeeded
         if return_code == 0:
-            print("The output matches the expected output.")
+            #print("The output matches the expected output.")
             return 0
         else:
-            print("The output does not match the expected output.")
+            #print("The output does not match the expected output.")
             return 3
 
 
 
 def process(dest_data_path, src_data_path, test_io_dir, code_field="target_pp"):
     results = []
+    total_corrected = 0
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
             if('idx' in input_item):
-                print(input_item['idx'])
-                print(idx)
                 #assert(idx == input_item['idx']) # it could be different as post-processing might have removed some of the elements
                 input_item['idx'] = idx
             else:
@@ -81,11 +80,15 @@ def process(dest_data_path, src_data_path, test_io_dir, code_field="target_pp"):
             problem_id = input_item['path']
             code_as_string = input_item[code_field]
             s = score(idx, code_as_string, problem_id, test_io_dir)
+            if(s==0):
+                total_corrected +=1
             input_item['score'] = s
             results.append(input_item)
     
     with jsonlines.open(dest_data_path, 'w') as writer:
         writer.write_all(results)
+    print("#####")
+    print(f"Result: {total_corrected} out of {idx+1} correct!")
 
 
 def main():

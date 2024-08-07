@@ -14,7 +14,7 @@ def get_parser():
     parser.add_argument('--dest_field', type=str, default="target_pp", help="The field in dest data that is going to be appended")
     # language and task (for now just support python and CCG)
     parser.add_argument('--language', type=str, default="Python", help="language that we care [Python|All]") 
-    parser.add_argument('--task', type=str, default="CCG", help="tasks that we are [CCG|All]")
+    parser.add_argument('--task', type=str, default="All", help="tasks that we are [CCG|All]")
    
     return parser
 
