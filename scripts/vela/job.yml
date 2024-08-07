@@ -1,0 +1,68 @@
+# Job name and namespace
+namespace: code
+jobName: weiz-g3b-code-base-codenet-it-py-nonccg-50epochs
+priority: "default-priority"
+disableRequeuing: true
+
+# added label
+customLabels:
+  - key: "project-name"
+    value: "wca4a"
+
+# Container image to be used
+#    Checkout https://github.com/foundation-model-stack/base-images/pkgs/container/base for other publicly available pytorch-nightly images
+#containerImage: ghcr.io/foundation-model-stack/base:pytorch-latest-nightly-20230126
+# Use Nicolas' container image
+imagePullSecrets:
+  - name: all-icr-io
+containerImage:  us.icr.io/cil15-shared-registry/nd/megatron:1
+
+
+# Runtime hardware specifications
+numPods: 1
+numCpusPerPod: 1
+numGpusPerPod: 1
+totalMemoryPerPod: 1024Gi
+
+# Set up the environment
+environmentVariables:
+  - name: GIT_PAT
+    secret:
+      key: accesstoken
+      name: weiz-git-access
+  
+
+# Commands
+setupCommands:
+    # - apt-get install -y emacs
+    - python3.11 -m venv mV
+    - . mV/bin/activate
+    - pip install --upgrade pip
+    - pip install -r /weiz_bucket/code/inst_tuning_codenet/resources/ccc_codenet_requirements.txt
+    - pip install flash-attn==2.5.9.post1
+    - cd /weiz_bucket/bikinie/codenet_it/2024-08-05/16k_nonccg_50epochs/inst_tuning_codenet/scripts/vela
+    - ./run.sh
+    - cd /weiz_bucket
+    #- cd /weiz_bucket/bikinie/codenet_it/2024-08-05/16k_nonccg_50epochs/bigcode-evaluation-harness
+    #- ./run.sh
+
+
+# Volumes
+volumes:
+    - name: wca4a-storage-pvc
+      claimName: wca4a-storage-pvc
+      mountPath: /dccstor
+
+    - name: nd-storage
+      claimName: nd-pvc-perf-ro
+      mountPath: /nd_bucket
+
+    - name: scratch
+      claimName: weiz-storage-pvc
+      mountPath: "/weiz_bucket"
+
+
+mainProgram: test.py
+    
+
+
