@@ -40,6 +40,8 @@ python ${FT_HOME}/codenet_postprocess.py --src_data_path ${test_raw_input_predic
 score_result="${output_dir}/score.jsonl"
 python ${FT_HOME}/codenet_scoring.py --src_data_path ${test_raw_input_prediction_pp} --dest_data_path ${score_result} --code_field prediction_pp --test_io_dir ${test_io_dir}
 ```
+Notice the final score will be dumped in the ```score_result="${output_dir}/score.jsonl"``` file, each entry will contain a field named ```score```, by which 0 means correct, 1 means syntax error, 2 means no output, 3 means wrong output.
+
 My recommendation of running this script is 
 
 (1) Only run the first step (i.e., inference) on Vela because you would need a GPU. I have copied the testing data at:
