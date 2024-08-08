@@ -25,7 +25,7 @@ output_dir="/tmp"
 ckpt="ibm-granite/granite-3b-code-instruct"
 
 test_raw_input="/dccstor/weiz/dataset/codenet_it/g3bcode_init_test/test_python3.jsonl"
-test_io_dir="/dccstor/weiz/dataset/Project_CodeNet/derived/input_output/data"
+test_io_dir="/dccstor/ai4code-ansible3/weiz/luca/Project_CodeNet/derived/input_output"
 
 # step 1 inference                                                                                                                                                
 test_raw_input_prediction="${output_dir}/pred.jsonl"
@@ -49,4 +49,4 @@ My recommendation of running this script is
 
 You would need to copy the output for the first step ```test_raw_input_prediction="${output_dir}/pred.jsonl"``` to CCC for the following steps.
 
-(2) Run the 2nd step and 3rd step on CCC (as you don't need GPU). And my data directory ```test_io_dir="/dccstor/weiz/dataset/Project_CodeNet/derived/input_output/data"``` that contains CodeNet test cases expected input and output, is Readable to the world.
+(2) Run the 2nd step and 3rd step on CCC (as you don't need GPU). And my data directory ```test_io_dir="/dccstor/ai4code-ansible3/weiz/luca/Project_CodeNet/derived/input_output"``` that contains CodeNet test cases expected input and output, is Readable to the group. Alternatively, this data I believe is curated by Geert, you might as him if for some reason that you cannot access it.
