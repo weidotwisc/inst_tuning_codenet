@@ -1,1 +1,42 @@
+# Overview
+One unique aspect of CodeNet dataset is that it contains unit test cases and we can evaluate a model by exercising the test cases. 
 
+The workflow works like this:
+1. Apply model inference on the testing data to generate predictions.
+2. Apply post-processing to the predictions (e.g., remove `` ``` ``).
+3. Exercise unit tests for each prediction. For each execution, there could be 4 possibilities: 
+    - 0 (correct)
+    - 1 (syntax error)
+    - 2 (no output)
+    - 3 (wrong output)
+
+# Execution Accuracy one-in-all script
+```bash
+#!/usr/bin/env bash                                                                                                                                               
+
+# make sure ft.profile is sourced                                                                                                                                 
+if [ -z "$FT_HOME" ]; then
+    echo "Error: FT_HOME is not set."
+    exit 1
+fi
+
+# step 0 prepare job-specific variables                                                                                                                           
+output_dir="/tmp"
+ckpt="ibm-granite/granite-3b-code-instruct"
+
+test_raw_input="/dccstor/weiz/dataset/codenet_it/g3bcode_init_test/test_python3.jsonl"
+test_io_dir="/dccstor/weiz/dataset/Project_CodeNet/derived/input_output/data"
+
+# step 1 inference                                                                                                                                                
+test_raw_input_prediction="${output_dir}/pred.jsonl"
+python ${FT_HOME}/codenet_inference.py --input_file ${test_raw_input} --output_file ${test_raw_input_prediction} --ckpt ${ckpt}
+
+# step 2 post-processing of the prediction                                                                                                                        
+test_raw_input_prediction_pp="${output_dir}/pred_pp.jsonl"
+
+python ${FT_HOME}/codenet_postprocess.py --src_data_path ${test_raw_input_prediction} --dest_data_path ${test_raw_input_prediction_pp} --src_field prediction --dest_field prediction_pp
+
+# step 3 run the scoring script                                                                                                                                   
+score_result="${output_dir}/score.jsonl"
+python ${FT_HOME}/codenet_scoring.py --src_data_path ${test_raw_input_prediction_pp} --dest_data_path ${score_result} --code_field prediction_pp --test_io_dir ${test_io_dir}
+```
