@@ -21,3 +21,12 @@ accelerate launch main.py --model ${ckpt_path} --metric_output_path ${save_resul
 ```
 
 Notice only when evaluating ```ibm-granite/granite-3b-code-instruct```, you  need to set ```--prompt octocoder_system```, otherwise stick to ```--prompt octocoder_ibm ```.
+
+# Notes
+1. Please run this in the ```interactive``` mode, because you might have to be asked to hit ```y/N``` button.
+For the ```interactive``` helm chart, please see https://github.ibm.com/weiz/vela_on_boarding/blob/main/helm_charts/interactive.yml
+2. In ```interactive``` mode, please do the following (i.e., source the python environment first)
+```bash
+bash # so that you are using bash script
+source /app/mV/bin/activate
+```
