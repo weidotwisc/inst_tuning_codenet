@@ -40,7 +40,7 @@ python ${FT_HOME}/codenet_postprocess.py --src_data_path ${test_raw_input_predic
 score_result="${output_dir}/score.jsonl"
 python ${FT_HOME}/codenet_scoring.py --src_data_path ${test_raw_input_prediction_pp} --dest_data_path ${score_result} --code_field prediction_pp --test_io_dir ${test_io_dir}
 ```
-My recommoendation of running this script is 
+My recommendation of running this script is 
 
 (1) Only run the first step (i.e., inference) on Vela because you would need a GPU. I have copied the testing data at:
 ```/weiz_bucket/dataset/codenet_it/g3bcode_init_test``` on Vela.
