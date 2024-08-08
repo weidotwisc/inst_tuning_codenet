@@ -13,6 +13,7 @@ Two steps involved
 ```
 
 ## Step 2 Run it
+Go to where ```bigcode-evaluation-harness``` is located.
 ```bash
 ckpt_path="ibm-granite/granite-3b-code-base"
 save_result_path="result.json"
