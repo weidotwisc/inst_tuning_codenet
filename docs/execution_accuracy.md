@@ -47,4 +47,4 @@ My recommoendation of running this script is
 
 You would need to copy the output for the first step ```test_raw_input_prediction="${output_dir}/pred.jsonl"``` to CCC for the following steps.
 
-(2) Run the 2nd step and 3rd step on CCC (as you don't need GPU). And my data directory is Readable.
+(2) Run the 2nd step and 3rd step on CCC (as you don't need GPU). And my data directory ```test_io_dir="/dccstor/weiz/dataset/Project_CodeNet/derived/input_output/data"``` that contains CodeNet test cases expected input and output, is Readable to the world.
