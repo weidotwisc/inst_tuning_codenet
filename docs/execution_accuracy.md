@@ -40,3 +40,4 @@ python ${FT_HOME}/codenet_postprocess.py --src_data_path ${test_raw_input_predic
 score_result="${output_dir}/score.jsonl"
 python ${FT_HOME}/codenet_scoring.py --src_data_path ${test_raw_input_prediction_pp} --dest_data_path ${score_result} --code_field prediction_pp --test_io_dir ${test_io_dir}
 ```
+
