@@ -12,6 +12,8 @@ elif [[ "$HOSTNAME" == ccc* ]]; then
     export FT_HOST="ccc"
 elif [[ "$HOSTNAME" == weiz* ]]; then
     export FT_HOST="vela"
+elif [[ "$HOSTNAME" == lsf* ]]; then
+    export FT_HOST="lsf"
 else    
     echo "Hostname does not match any specified pattern."
     exit 1
@@ -23,6 +25,8 @@ elif [ "$FT_HOST" = "ccc" ]; then
     export FT_DATASET_HOME="/dccstor/weiz/dataset"
 elif [ "$FT_HOST" = "vela" ]; then 
     export FT_DATASET_HOME="/weiz_bucket/dataset"
+elif [ "$FT_HOST" = "lsf" ]; then 
+    export FT_DATASET_HOME="/gpfs/users/weiz/dataset"
 else
     echo "Unknown $FT_HOST"
     exit 1

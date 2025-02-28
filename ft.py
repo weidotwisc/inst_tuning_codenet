@@ -188,8 +188,8 @@ def preprocess_dataset_no_padding(dataset, tokenizer, max_length):
         real_len = len(model_inputs["input_ids"][i])
         truncated_length =  min(real_len, max_length)
         print(f"{real_len=}, {max_length=}, {truncated_length=}")
-        model_inputs["input_ids"][i] = torch.tensor(model_inputs["input_ids"][i][:truncated_length])
-        model_inputs["attention_mask"][i] = torch.tensor(model_inputs["attention_mask"][i][:truncated_length])
+        model_inputs["input_ids"][i] = torch.tensor(model_inputs["input_ids"][i][:truncated_length]) # weiz 2025-02-25, truncation to the right
+        model_inputs["attention_mask"][i] = torch.tensor(model_inputs["attention_mask"][i][:truncated_length]) # weiz 202
         labels["input_ids"][i] = torch.tensor(labels["input_ids"][i][:truncated_length])
     model_inputs["labels"] = labels["input_ids"]  # weiz: mode_inputs now has three fields: input_ids, attention_mask, and labels, all in 1 by max_length tensors
     return model_inputs

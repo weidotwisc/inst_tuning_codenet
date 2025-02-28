@@ -15,7 +15,8 @@ def get_parser():
     # output data formatting tempate
     parser.add_argument('--template', type=str, default="classic", help="data formatting template (sft | dolomite | classic), aka the output format")
     # model tokenizer
-    parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
+    #parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
+    parser.add_argument('--model_path', type=str, default="ibm-granite/granite-3.0-2b-base", help="Tokenizer that we are going to use") # weiz 2025-02-25 using a small model for experiment
     return parser
     
 
@@ -87,10 +88,10 @@ def gen_data(src_data_path, dest_data_path, language, task, template, tokenizer)
     results = []
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
-            if(input_item["task_name"] == task or task == "GENERAL" or task == "PLAY"): # weiz 2024-07-10, add support for GENERAL task; weiz 2024-07-12 add support for PLAY
-                if(language=="All" or input_item["language"] == language): # weiz 2024-07-17 bug fix, as I forgot to filter language
-                    result_item = process_one_item(idx, input_item, input_item["language"], task, template, tokenizer)
-                    results.append(result_item)
+            #if(input_item["task_name"] == task or task == "GENERAL" or task == "PLAY"): # weiz 2024-07-10, add support for GENERAL task; weiz 2024-07-12 add support for PLAY
+            #    if(language=="All" or input_item["language"] == language): # weiz 2024-07-17 bug fix, as I forgot to filter language
+            result_item = process_one_item(idx, input_item, language, task, template, tokenizer) # weiz 2025-02-25 use the generic template to handle all languges
+            results.append(result_item)
     
     with jsonlines.open(dest_data_path, 'w') as writer:
         writer.write_all(results)
