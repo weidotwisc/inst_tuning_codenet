@@ -2,7 +2,7 @@
 train_data_path=/gpfs/users/weiz/dataset/codenet/java_python_ft.jsonl
 test_data_path=/gpfs/users/weiz/dataset/codenet/java_python_ft.jsonl
 ckpt="ibm-granite/granite-3b-code-base"
-num_epochs=3
+num_epochs=1
 wd=0.01
 lr=1e-5
 beta1=0.9
