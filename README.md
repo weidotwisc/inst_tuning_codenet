@@ -46,6 +46,10 @@ See [shuffle_and_split.sh](scripts/data/shuffle_and_split.sh)
 # Section 2 Training
 Using Translation as a running example
 
+TODO: (1) add `output_dir` directory flag 
+
+(2) generate `training_logs.jsonl` in `output_dir`
+
 # Section 3 Inferencing
 
 # Section 4 Scoring
