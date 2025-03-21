@@ -16,7 +16,8 @@ def get_parser():
     parser.add_argument('--template', type=str, default="classic", help="data formatting template (sft | dolomite | classic), aka the output format")
     # model tokenizer
     #parser.add_argument('--model_path', type=str, default="ibm-granite/granite-8b-code-base", help="Tokenizer that we are going to use")
-    parser.add_argument('--model_path', type=str, default="ibm-granite/granite-3.0-2b-base", help="Tokenizer that we are going to use") # weiz 2025-02-25 using a small model for experiment
+    #parser.add_argument('--model_path', type=str, default="ibm-granite/granite-3.0-2b-base", help="Tokenizer that we are going to use") # weiz 2025-02-25 using a small model for experiment
+    parser.add_argument('--model_path', type=str, default="ibm-granite/granite-3b-code-base", help="Tokenizer that we are going to use") # weiz 2025-03-21 using an older generation of model, to make sure FT data was not seen
     return parser
     
 
