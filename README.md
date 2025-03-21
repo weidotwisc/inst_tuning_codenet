@@ -5,14 +5,23 @@ Working machine is LSF
 # Section 1 Data Preparation
 ## Section 1.1 Extract 3 tasks (translation, code generation and bug fixing) from those two raw files:
 (1) `Translation` java_python.jsonl: 
+
 ```jq -c 'select(.context_language == "Java" and .target_language == "Python")' ./CITV7_17langs_translation_pairs_filtered.jsonl > java_python.jsonl```
+
 1025 lines for java to python translation
+
 (2) `Generation` ccg.jsonl
-jq -c 'select(.task_name == "CCG")' CITV7_30k_3tasks_train_scored_max3k.jsonl > ccg.jsonl
+
+```jq -c 'select(.task_name == "CCG")' CITV7_30k_3tasks_train_scored_max3k.jsonl > ccg.jsonl```
+
 24833 lines for code generation
+
 (3) `Fixing` cfc.jsonl
-jq -c 'select(.task_name == "CFC")' CITV7_30k_3tasks_train_scored_max3k.jsonl > cfc.jsonl
+
+```jq -c 'select(.task_name == "CFC")' CITV7_30k_3tasks_train_scored_max3k.jsonl > cfc.jsonl```
+
 24802 lines for bug fixing
+
 ## Section 1.2 Make Traing data SFT friendly
 ```bash
 #!/usr/bin/env bash
