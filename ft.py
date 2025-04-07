@@ -25,11 +25,11 @@ if ft_dataset_home is None:
     sys.exit(1)
 
 device = "cuda"
-
+python_script_invoke_place = os.getcwd()
 def get_parser():
     parser = argparse.ArgumentParser(description='Fine-tuning for Granite8b')
     # model related
-    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-8b-code-base", help="ckpt to fine-tune from")
+    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-3b-code-base", help="ckpt to fine-tune from")
     parser.add_argument('--max_length', type=int, default=2048, help="max length cutoff in the dataset")
     parser.add_argument('--max_new_tokens', type=int, default=1024, help="max new tokens to generate during inference")
     parser.add_argument('--use_flash_attn', action='store_true', help="by default, granite is using SDPA attn, by turning this on, use flash attn; though it might be the same thing")
@@ -50,7 +50,8 @@ def get_parser():
     parser.add_argument('--bsz', type=int, default=1, help="batch size") # since we default to no padding, bsz should be default to 1 weiz 2024-07-10
     parser.add_argument('--num_epochs', type=int, default=1, help="number of epochs")
     parser.add_argument('--lr_scheme', type=str, default="weiz", help="learning rate scheduling scheme [weiz|matt]") # weiz 2024-07-24 add support for Matt Stallone's scheme
-    parser.add_argument('--grad_clipping', type=float, default=-1 ,help="gradient clipping max norm, when using a negative value means no gradient clipping") # weiz 2024-07-24 to allign with Matt, we have a paper that says Adam automatically adjust norm of gradients, so clipping is not really necessary, but oh well
+    parser.add_argument('--grad_clipping', type=float, default=1.0 ,help="gradient clipping max norm, when using a negative value means no gradient clipping") # weiz 2024-07-24 to allign with Matt, we have a paper that says Adam automatically adjust norm of gradients, so clipping is not really necessary, but oh well
+                              # weiz 2025-04-02, make the gradient clipping default to 1.0 instead of -1, so we always apply gradient clipping
 
     # PEFT related
     parser.add_argument('--peft', type=str, default="full", help="peft method, [pt|lora|full]") # weiz 2024-07-24, bring in the changes from https://github.ibm.com/weiz/pt_ans_cus/blob/main/ansible_pt_train.py to support full
@@ -70,11 +71,15 @@ def get_parser():
     # hardware related
     parser.add_argument('--device', type=str, default="cuda", help="force to be on particular device")
     # reproducibility related
-    parser.add_argument('--fix_seed', type=int, default=-1, help="fix random seed") # weiz 2024-04-01 for reproducibility
+    parser.add_argument('--fix_seed', type=int, default=37, help="fix random seed") # weiz 2024-04-01 for reproducibility
     # add lora adaptor merge option weiz 2024-07-12 
     parser.add_argument('--lora_merge', action='store_true', help="When turned on, merge the lora adaptor with the baseline checkpoint")
     # weiz 2024-07-22 add reporting training loss and eval loss
     parser.add_argument('--report_file', type=str, default="./report.csv", help="A report file that records training losses and eval losses per epoch")
+    # weiz 2025-03-24 add output directory
+    parser.add_argument("--output_dir", type=str, default=python_script_invoke_place, help="Directory where output files will be saved. Defaults to the script's invoke place.")
+    # weiz 2025-04-03 add training_logs.json
+    parser.add_argument("--training_logs", type=str, default="training_logs.jsonl", help="training logs that captures training loss and gradient norm")
     return parser
 
 # code taken from https://github.com/huggingface/accelerate/blob/main/src/accelerate/utils/random.py#L31
@@ -211,7 +216,27 @@ class AnsibleCustomizationDataset(Dataset):
 
 
 
-
+# weiz 2025-04-03, add jsonl logging functionalities
+class JSONLWriter:
+    def __init__(self, filename):
+        self.file = open(filename, 'w')
+        self.writer = jsonlines.Writer(self.file)
+    
+    def write(self, step, loss, grad_norm, lr):
+        # Write a single record to the JSONL file.
+        self.writer.write({
+            "step": step,
+            "loss": loss,
+            "grad_norm": grad_norm,
+            "learning_rate": lr
+        })
+        # Flush the underlying file stream so changes are visible immediately.
+        self.file.flush()  # flush the actual file
+        
+    
+    def close(self):
+        self.writer.close()
+        self.file.close()
 
 
 
@@ -359,22 +384,26 @@ def main():
     model = model.to(device)
     training_losses=[] # weiz 2024-07-22 add support for recording training_losses
     eval_losses=[]
+    training_logs_file = os.path.join(FLAGS.output_dir, FLAGS.training_logs)
+    training_logs_writer = JSONLWriter(training_logs_file)
     for epoch in range(num_epochs):
         model.train()
         total_loss = 0
         batch_per_epoch = 0
+        macro_batch_loss = 0
         for step, batch in enumerate(tqdm(train_dataloader)):
             batch = {k: v.to(device) for k, v in batch.items()}
             outputs = model(
                 **batch)  # batch is a map that has input_ids, attention_mask, labels, each of which is a 8 x 64 tensor
             loss = outputs.loss
             if not torch.isnan(loss): # weiz 2024-04-02 handling NaN loss
-                batch_loss = loss.detach().float().item()
-                total_loss += batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
+                micro_batch_loss = loss.detach().float().item()
+                total_loss += micro_batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
                 batch_per_epoch += 1
                 seq_len = batch['input_ids'].shape[-1]
-                print(f"Training: {batch_loss=} {seq_len=} lr=", lr_scheduler.get_lr()[0])
+                print(f"Training: {micro_batch_loss=} {seq_len=} lr=", lr_scheduler.get_lr()[0])
                 loss = loss / FLAGS.gradient_accumulation_steps # weiz 2024-07-24, could be a bug fix, previously I didn't scale the loss, that is essentially increased lr by a factor of gradient_accumulation_steps
+                macro_batch_loss += loss.detach().float().item()
                 loss.backward()
             else:
                 seq_len = batch['input_ids'].shape[-1]
@@ -383,8 +412,17 @@ def main():
             if ((real_step) % FLAGS.gradient_accumulation_steps == 0 or (
                     real_step == len(train_dataloader))):  # weiz 2024-03-29, handle gradient_accumulation_steps
                 print(f"{real_step=}")
+                total_norm_before = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
+                total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float('inf'))
+                print(f"Before clipping: {total_norm_before.item():.4f}, total_norm: {total_norm:.4f}")
                 if(FLAGS.grad_clipping > 0): # weiz 2024-07-24, handle gradient clipping, to align with Matt
+                    # weiz 2025-04-02, add gradients norm tracking
                     torch.nn.utils.clip_grad_norm_(model.parameters(), FLAGS.grad_clipping)
+                    total_norm_after = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
+                    total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float('inf'))
+                    print(f"After clipping:  {total_norm_after.item():.4f}, total_norm: {total_norm:.4f}")
+                training_logs_writer.write(step= (real_step / FLAGS.gradient_accumulation_steps), loss = macro_batch_loss, grad_norm=total_norm_before.item(), lr=lr_scheduler.get_lr()[0])
+                macro_batch_loss = 0 # weiz 2025-04-07 bug fixing, forgot to reset it to 0
                 optimizer.step()
                 lr_scheduler.step()
                 optimizer.zero_grad()
@@ -400,11 +438,11 @@ def main():
                 outputs = model(**batch)
             loss = outputs.loss
             if not torch.isnan(loss): # weiz 2024-04-03 handle NaN loss
-                batch_loss = loss.detach().float().item()
-                eval_loss += batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
+                micro_batch_loss = loss.detach().float().item()
+                eval_loss += micro_batch_loss # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
                 eval_batch_per_epoch += 1
                 seq_len=batch['input_ids'].shape[-1]
-                print(f"Evaluating: {batch_loss=} {seq_len=}")
+                print(f"Evaluating: {micro_batch_loss=} {seq_len=}")
                 # eval_preds.extend(
                 #    tokenizer.batch_decode(torch.argmax(outputs.logits, -1).detach().cpu().numpy(), skip_special_tokens=True)
                 # )
@@ -416,20 +454,27 @@ def main():
         train_epoch_loss = total_loss / len(train_dataloader)
         #train_ppl = torch.exp(train_epoch_loss)
         #print(f"{epoch=}: {train_ppl=} {train_epoch_loss=} {eval_ppl=} {eval_epoch_loss=}") # weiz 2024-03-26 one batch loss NaN will knock off the total loss to NaN,  not ideal
-        model.save_pretrained("./peft_ckpts/epoch_" + str(epoch+1))
-        tokenizer.save_pretrained("./peft_ckpts/epoch_" + str(epoch+1))
+
+        # weiz 2025-03-24 save per epoch 
+        ckpt_output_dir = os.path.join(FLAGS.output_dir, f"ckpt_epoch_{epoch + 1}")
+        model.save_pretrained(ckpt_output_dir)
+        tokenizer.save_pretrained(ckpt_output_dir)
 
     # step 6 weiz 2024-07-12 merge the lora adaptor in the end if the merge flag is on
+    # weiz 2025-04-02, to comply with the 2024-07-12 tradition, merge the last ckpt if lora_merge flag is on
     if(FLAGS.peft=="lora" and FLAGS.lora_merge):
-        merged_model = PeftModel.from_pretrained(base_model, "./peft_ckpts/epoch_" + str(FLAGS.num_epochs))
+        last_epoch_ckpt_path = os.path.join(FLAGS.output_dir, f"ckpt_epoch_{FLAGS.num_epochs}")
+        merged_model = PeftModel.from_pretrained(base_model, last_epoch_ckpt_path)
         merged_model = merged_model.merge_and_unload()
-        merged_model.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
-        tokenizer.save_pretrained("./merged_ckpts/epoch_"+str(FLAGS.num_epochs))
+        merged_ckpt_path = os.path.join(FLAGS.output_dir, f"merged_ckpt_epoch_{FLAGS.num_epochs}")
+        merged_model.save_pretrained(merged_ckpt_path)
+        tokenizer.save_pretrained(merged_ckpt_path)
     
     # step 7 write training losses and eval losses to report file weiz-2024-07-22
     assert(len(training_losses) == len(eval_losses))
     assert(num_epochs == len(training_losses))
-    with open(FLAGS.report_file, 'w') as file:
+    report_file_path = os.path.join(FLAGS.output_dir, FLAGS.report_file)
+    with open(report_file_path, 'w') as file:
         # Write the header
         file.write("Epoch\tTraining loss\tEval loss\n")
         # Write the data rows
