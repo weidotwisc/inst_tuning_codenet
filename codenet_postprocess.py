@@ -32,10 +32,10 @@ def postprocess(dest_file:str, dest_field:str, src_file:str, src_field:str, lang
     results = []
     with jsonlines.open(src_file) as f:
         for idx, input_item in enumerate(f.iter()):
-            if(language=="All" or input_item["language"]==language):
+            if(language=="All" or input_item["target_language"]==language): # weiz 2025-04-10 in v7, the language field becomes target_language
                 if(task=="All" or input_item["task_name"] == task):
                     result_item = input_item
-                    result_item[dest_field] = process_one_item(input_item[src_field], input_item["language"], input_item["task_name"])
+                    result_item[dest_field] = process_one_item(input_item[src_field], input_item["target_language"], input_item["task_name"])
                     result_item['idx'] = idx
                     results.append(result_item)
     

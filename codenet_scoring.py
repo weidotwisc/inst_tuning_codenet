@@ -77,7 +77,7 @@ def process(dest_data_path, src_data_path, test_io_dir, code_field="target_pp"):
                 input_item['idx'] = idx
             else:
                 input_item[idx] = idx
-            problem_id = input_item['path']
+            problem_id = input_item['path'] # weiz 2025-04-10, notice in Saurabh's format, path means problem id
             code_as_string = input_item[code_field]
             s = score(idx, code_as_string, problem_id, test_io_dir)
             if(s==0):
