@@ -14,6 +14,7 @@ import ast, traceback
 import os
 import subprocess
 import contextlib
+from collections import Counter
 def get_parser():
     parser = argparse.ArgumentParser(description='Score codenet model inference reults')
     # src data dst data
@@ -23,7 +24,17 @@ def get_parser():
     parser.add_argument('--code_field', type=str, default='target_pp', help="the field that contains predicted code")
     return parser
 
-
+CORRECT=0
+SYNTAX_ERR=1
+HANG=2
+WRONG_OUTPUT=3
+# Reverse mapping (optional, for readable keys)
+_result_names = {
+    CORRECT: "CORRECT",
+    SYNTAX_ERR: "SYNTAX_ERR",
+    HANG: "HANG",
+    WRONG_OUTPUT: "WRONG_OUTPUT",
+}
 def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
     ## step 1 decide if the program is syntax correct
     tmp_py_file = os.path.join("/tmp", str(idx)+".py")
@@ -33,7 +44,7 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
         with contextlib.redirect_stderr(None):
             ast.parse(code_as_string)   
     except SyntaxError:
-        return 1
+        return SYNTAX_ERR
     ## step 2 run the code and see if it hangs
     input_file_path = os.path.join(test_io_dir, problem_id, "input.txt")
     expected_output_file_path = os.path.join(test_io_dir, problem_id, "output.txt")
@@ -47,7 +58,7 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
     # Check if output.txt is empty
     if os.path.getsize(output_file) == 0:
         #print("Python code.py hung or produced no output.")
-        return 2
+        return HANG
     else:
         diff_command = f"diff {output_file} {expected_output_file_path}"
     
@@ -60,16 +71,17 @@ def score(idx:int, code_as_string:str, problem_id:str, test_io_dir:str):
         # Check if the diff command succeeded
         if return_code == 0:
             #print("The output matches the expected output.")
-            return 0
+            return CORRECT
         else:
             #print("The output does not match the expected output.")
-            return 3
+            return WRONG_OUTPUT
 
 
 
 def process(dest_data_path, src_data_path, test_io_dir, code_field="target_pp"):
     results = []
     total_corrected = 0
+    scores = []
     with jsonlines.open(src_data_path) as f:
         for idx, input_item in enumerate(f.iter()):
             if('idx' in input_item):
@@ -80,13 +92,19 @@ def process(dest_data_path, src_data_path, test_io_dir, code_field="target_pp"):
             problem_id = input_item['path'] # weiz 2025-04-10, notice in Saurabh's format, path means problem id
             code_as_string = input_item[code_field]
             s = score(idx, code_as_string, problem_id, test_io_dir)
-            if(s==0):
+            scores.append(s)
+            if(s==CORRECT):
                 total_corrected +=1
             input_item['score'] = s
             results.append(input_item)
     
+    # Build summary map with all 4 keys present (even if some are zero)
+    score_counter = Counter(scores)
+    summary = {name: score_counter.get(code, 0) for code, name in _result_names.items()}
     with jsonlines.open(dest_data_path, 'w') as writer:
         writer.write_all(results)
+        writer.write(summary)
+    
     print("#####")
     print(f"Result: {total_corrected} out of {idx+1} correct!")
 

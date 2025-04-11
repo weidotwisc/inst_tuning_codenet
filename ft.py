@@ -34,8 +34,8 @@ def get_parser():
     parser.add_argument('--max_new_tokens', type=int, default=1024, help="max new tokens to generate during inference")
     parser.add_argument('--use_flash_attn', action='store_true', help="by default, granite is using SDPA attn, by turning this on, use flash attn; though it might be the same thing")
     # data related
-    parser.add_argument('--train_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_train.json'), help="training data path")
-    parser.add_argument('--test_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet_it','citv3.3_200k_python_ccg_classic_test.json'), help="testing data path")
+    parser.add_argument('--train_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet','java_python_sft_train.jsonl'), help="training data path")
+    parser.add_argument('--val_data_path', type=str, default=os.path.join(ft_dataset_home, 'codenet','java_python_sft_val.jsonl'), help="validation data path")
 
     # data processing related (e.g., tokenization  padding)
     parser.add_argument('--padding', action='store_true', help="by default we set padding to false, so we default to no padding") # weiz 2024-07-10 default to no padding
@@ -111,16 +111,16 @@ def _create_dataset(data_path):
             result.append(item)
         return result
 
-# return a dataset map that has keys ['train', 'test']
+# return a dataset map that has keys ['train', 'val']
 # for now i am using a Dict
 # HF uses <class 'datasets.dataset_dict.DatasetDict'>
 # in each dataset value, there is a list of data items, each data item is of 'input' and 'output'
-def create_dataset(train_data_path, test_data_path):
+def create_dataset(train_data_path, val_data_path):
     dataset={}
     train_dataset = _create_dataset(train_data_path)
-    test_dataset = _create_dataset(test_data_path)
+    val_dataset = _create_dataset(val_data_path)
     dataset['train'] = train_dataset
-    dataset['test'] = test_dataset
+    dataset['val'] = val_dataset
     return dataset
 
 
@@ -265,7 +265,7 @@ def main():
     # train_data_path="/dccstor/weiz/remote_pycharm_dev/data/train_tiny.json"
     # test_data_path="/dccstor/weiz/remote_pycharm_dev/data/test_tiny.json"
     train_data_path = FLAGS.train_data_path
-    test_data_path = FLAGS.test_data_path
+    val_data_path = FLAGS.val_data_path
 
     # step 0 fix seed if asked
     if(FLAGS.fix_seed != -1): # weiz 2024-04-01 add fix_seed
@@ -277,19 +277,19 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(model_name_or_path)
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
-    ansible_customization_dataset = create_dataset(train_data_path, test_data_path)
+    ansible_customization_dataset = create_dataset(train_data_path, val_data_path)
 
     if(FLAGS.padding):
         train_dataset = preprocess_dataset(ansible_customization_dataset['train'], tokenizer, max_length)
         train_dataset = AnsibleCustomizationDataset(train_dataset)
-        eval_dataset = preprocess_dataset(ansible_customization_dataset['test'], tokenizer, max_length)
-        eval_dataset = AnsibleCustomizationDataset(eval_dataset)
+        val_dataset = preprocess_dataset(ansible_customization_dataset['val'], tokenizer, max_length)
+        val_dataset = AnsibleCustomizationDataset(val_dataset)
     else:
         assert(FLAGS.bsz == 1) # weiz 2024-07-10, turn the assertion back on, where there is no padding, we need to make sure batch size is 1
         train_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['train'], tokenizer, max_length)
         train_dataset = AnsibleCustomizationDataset(train_dataset)
-        eval_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['test'], tokenizer, max_length)
-        eval_dataset = AnsibleCustomizationDataset(eval_dataset)
+        val_dataset = preprocess_dataset_no_padding(ansible_customization_dataset['val'], tokenizer, max_length)
+        val_dataset = AnsibleCustomizationDataset(val_dataset)
         
     print("step 1 get dataset done")
 
@@ -297,9 +297,9 @@ def main():
     train_dataloader = DataLoader(
         train_dataset, shuffle=True, batch_size=bsz, pin_memory=True
     )
-    eval_dataloader = DataLoader(eval_dataset, batch_size=1, pin_memory=True)
+    val_dataloader = DataLoader(val_dataset, batch_size=1, pin_memory=True)
     print(len(train_dataloader))
-    print(len(eval_dataloader))
+    print(len(val_dataloader))
     print("step 2 get dataloader done")
 
     # for step, batch in enumerate(tqdm(train_dataloader)):
@@ -432,7 +432,7 @@ def main():
         eval_loss = 0
         eval_batch_per_epoch = 0
         eval_preds = []
-        for step, batch in enumerate(tqdm(eval_dataloader)):
+        for step, batch in enumerate(tqdm(val_dataloader)):
             batch = {k: v.to(device) for k, v in batch.items()}
             with torch.no_grad():
                 outputs = model(**batch)
@@ -449,7 +449,7 @@ def main():
             # for pred in eval_preds:
             # print(pred)
         eval_losses.append(eval_loss / eval_batch_per_epoch)
-        eval_epoch_loss = eval_loss / len(eval_dataloader)
+        eval_epoch_loss = eval_loss / len(val_dataloader)
         #eval_ppl = torch.exp(eval_epoch_loss)
         train_epoch_loss = total_loss / len(train_dataloader)
         #train_ppl = torch.exp(train_epoch_loss)
@@ -476,7 +476,7 @@ def main():
     report_file_path = os.path.join(FLAGS.output_dir, FLAGS.report_file)
     with open(report_file_path, 'w') as file:
         # Write the header
-        file.write("Epoch\tTraining loss\tEval loss\n")
+        file.write("Epoch\tTraining loss\tVal loss\n")
         # Write the data rows
         for epoch in range(num_epochs):
             file.write(f"{epoch+1}\t{training_losses[epoch]}\t{eval_losses[epoch]}\n")
