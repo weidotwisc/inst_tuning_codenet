@@ -65,7 +65,10 @@ def get_parser():
     parser.add_argument('--lora_alpha', type=int, default=32, help="lora alpha")
     parser.add_argument('--bias', type=str, default="none", help="LoRA bias")
     parser.add_argument('--lora_dropout', type=float, default=0.05, help="Lora Dropout")
-    parser.add_argument('--target_modules', type=str, default="q_proj,k_proj,v_proj,o_proj,up_proj,down_proj", help="modules to approximate over")
+    
+    # weiz 2025-04-15 target modules for ibm-granite/granite-3b-code-base
+    #parser.add_argument('--target_modules', type=str, default="q_proj,k_proj,v_proj,o_proj,up_proj,down_proj, gate_proj, lm_head", help="modules to approximate over")
+    parser.add_argument('--target_modules', type=str, default="alllinear", help="modules to approximate over")
     parser.add_argument('--task_type', type=str, default="CAUSAL_LM", help="task type, TO Check!")
 
     # hardware related
@@ -240,8 +243,20 @@ class JSONLWriter:
 
 
 
-
-
+def calculate_grad_norm(model):
+    #total_norm_before = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
+    eps = 1e-1
+    total_norm = 0.0
+    for name, p in model.named_parameters():
+        if p.requires_grad and p.grad is not None: #and "lora" in name:
+            param_norm = p.grad.detach().data.norm(2)
+            total_norm += param_norm.item() ** 2
+    total_norm_ = (total_norm ** 0.5)
+    total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float('inf')).item()
+    print(total_norm_)
+    print(total_norm)
+    assert(abs(total_norm - total_norm_) < eps)
+    return total_norm
 
 def main():
     # step 0 get arguments
@@ -314,6 +329,10 @@ def main():
 
 
     # step 3 get model
+    if(FLAGS.use_flash_attn):
+        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16, _attn_implementation="flash_attention_2") # note this branch has not been tested yet
+    else:
+        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16)
     if(FLAGS.peft == "pt"):
         if(FLAGS.pt_init == "text"):
             peft_config = PromptTuningConfig(
@@ -333,7 +352,20 @@ def main():
         else:
             print("Unknown FLAGS.pt_init ", FLAGS.pt_init)
     elif(FLAGS.peft == "lora"):
-        target_modules_list = FLAGS.target_modules.split(",")
+        # weiz 2025-04-15 add support of LoRA alllinear layers
+        if FLAGS.target_modules == "alllinear":
+            linear_layers_set = set()
+            for name, module in base_model.named_modules():
+                if isinstance(module, torch.nn.Linear):
+                    last_name = name.split('.')[-1]
+                    linear_layers_set.add(last_name)
+            if(FLAGS.ckpt == "ibm-granite/granite-3b-code-base"):
+                g3b_code_base_linear_layers = {'q_proj', 'down_proj', 'up_proj', 'gate_proj', 'o_proj', 'lm_head', 'v_proj', 'k_proj'}
+                assert(linear_layers_set == g3b_code_base_linear_layers)
+            target_modules_list = list(linear_layers_set)
+        else:
+            target_modules_list = FLAGS.target_modules.split(",")
+
         peft_config = LoraConfig(
             task_type=TaskType.CAUSAL_LM,
             r= FLAGS.r,
@@ -347,10 +379,7 @@ def main():
     else:
         print("Unknown peft type ", FLAGS.peft)
         sys.exit(-1)
-    if(FLAGS.use_flash_attn):
-        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16, _attn_implementation="flash_attention_2") # note this branch has not been tested yet
-    else:
-        base_model = AutoModelForCausalLM.from_pretrained(model_name_or_path, torch_dtype=torch.bfloat16)
+    
 
     if(FLAGS.peft != "full"): # weiz 2024-07-24
         model = get_peft_model(base_model, peft_config)
@@ -412,16 +441,14 @@ def main():
             if ((real_step) % FLAGS.gradient_accumulation_steps == 0 or (
                     real_step == len(train_dataloader))):  # weiz 2024-03-29, handle gradient_accumulation_steps
                 print(f"{real_step=}")
-                total_norm_before = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
-                total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float('inf'))
-                print(f"Before clipping: {total_norm_before.item():.4f}, total_norm: {total_norm:.4f}")
+                total_norm_before = calculate_grad_norm(model)
+                print(f"Before clipping: {total_norm_before:.4f}")
                 if(FLAGS.grad_clipping > 0): # weiz 2024-07-24, handle gradient clipping, to align with Matt
                     # weiz 2025-04-02, add gradients norm tracking
                     torch.nn.utils.clip_grad_norm_(model.parameters(), FLAGS.grad_clipping)
-                    total_norm_after = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
-                    total_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=float('inf'))
-                    print(f"After clipping:  {total_norm_after.item():.4f}, total_norm: {total_norm:.4f}")
-                training_logs_writer.write(step= (real_step / FLAGS.gradient_accumulation_steps), loss = macro_batch_loss, grad_norm=total_norm_before.item(), lr=lr_scheduler.get_lr()[0])
+                    total_norm_after = calculate_grad_norm(model)
+                    print(f"After clipping:  {total_norm_after:.4f}")
+                training_logs_writer.write(step= (real_step / FLAGS.gradient_accumulation_steps), loss = macro_batch_loss, grad_norm=total_norm_before, lr=lr_scheduler.get_lr()[0])
                 macro_batch_loss = 0 # weiz 2025-04-07 bug fixing, forgot to reset it to 0
                 optimizer.step()
                 lr_scheduler.step()

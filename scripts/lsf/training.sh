@@ -5,8 +5,8 @@ if [ -z "$FT_HOME" ]; then
 fi
 
 # Check argument count
-if [ "$#" -ne 4 ]; then
-    echo "Usage: $0 <train_data> <val_data> <ckpt> <output_dir>"
+if [ "$#" -ne 5 ]; then
+    echo "Usage: $0 <train_data> <val_data> <ckpt> <output_dir> <peft>"
     exit 1
 fi
 # Assign arguments
@@ -14,6 +14,7 @@ train_data=$1
 val_data=$2
 ckpt=$3
 output_dir=$4
+peft=$5
 
 # Check that all paths exist
 for path in "$train_data" "$val_data" "$output_dir"; do
@@ -25,9 +26,32 @@ done
 
 num_epochs=3
 export CUDA_VISIBLE_DEVICES=0
-python ${FT_HOME}/ft.py \
---train_data_path ${train_data} \
---val_data_path ${val_data} \
---ckpt ${ckpt} \
---num_epochs ${num_epochs} \
---output_dir ${output_dir}
+
+train_full(){
+    python ${FT_HOME}/ft.py \
+    --train_data_path ${train_data} \
+    --val_data_path ${val_data} \
+    --ckpt ${ckpt} \
+    --num_epochs ${num_epochs} \
+    --output_dir ${output_dir}
+}
+
+train_lora(){
+    python ${FT_HOME}/ft.py \
+    --train_data_path ${train_data} \
+    --val_data_path ${val_data} \
+    --ckpt ${ckpt} \
+    --peft lora \
+    --lora_merge \
+    --num_epochs ${num_epochs} \
+    --output_dir ${output_dir}
+}
+
+if [ "$peft" == "full" ]; then
+    train_full
+elif [ "$peft" == "lora" ]; then
+    train_lora
+else
+    echo "Unknown peft mode: $peft"
+    exit 1
+fi
