@@ -224,7 +224,11 @@ class JSONLWriter:
     def __init__(self, filename):
         self.file = open(filename, 'w')
         self.writer = jsonlines.Writer(self.file)
-    
+
+    def write_args(self, args):
+        self.writer.write(vars(args))
+        self.file.flush()
+
     def write(self, step, loss, grad_norm, lr):
         # Write a single record to the JSONL file.
         self.writer.write({
@@ -415,6 +419,7 @@ def main():
     eval_losses=[]
     training_logs_file = os.path.join(FLAGS.output_dir, FLAGS.training_logs)
     training_logs_writer = JSONLWriter(training_logs_file)
+    training_logs_writer.write_args(FLAGS) # weiz 2025-04-16 add support for recording training logs
     for epoch in range(num_epochs):
         model.train()
         total_loss = 0

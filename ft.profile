@@ -25,9 +25,11 @@ elif [ "$FT_HOST" = "ccc" ]; then
     export FT_DATASET_HOME="/dccstor/weiz/dataset"
 elif [ "$FT_HOST" = "vela" ]; then 
     export FT_DATASET_HOME="/weiz-bucket/dataset"
-    source /weiz-gpfs/workspace/venvs/fms/bin/activate
+    export FT_CKPTS_HOME="/weiz-bucket/ckpts/"
+    source /weiz-gpfs/workspace/envs/fms/fms.profile
 elif [ "$FT_HOST" = "lsf" ]; then 
     export FT_DATASET_HOME="/gpfs/users/weiz/dataset"
+    export FT_CKPTS_HOME="/gpfs/users/weiz/ckpts"
     source /gpfs/users/weiz/envs/fms.profile
 else
     echo "Unknown $FT_HOST"

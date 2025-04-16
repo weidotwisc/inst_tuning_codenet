@@ -24,14 +24,19 @@ for path in "$train_data" "$val_data" "$output_dir"; do
     fi
 done
 
-num_epochs=3
-export CUDA_VISIBLE_DEVICES=0
+: "${gas:=4}"
+: "${lr:=1e-5}"
+: "${num_epochs:=3}"
+
+
 
 train_full(){
     python ${FT_HOME}/ft.py \
     --train_data_path ${train_data} \
     --val_data_path ${val_data} \
     --ckpt ${ckpt} \
+    --lr $lr \
+    --gradient_accumulation_steps $gas \
     --num_epochs ${num_epochs} \
     --output_dir ${output_dir}
 }
@@ -43,6 +48,8 @@ train_lora(){
     --ckpt ${ckpt} \
     --peft lora \
     --lora_merge \
+    --lr $lr \
+    --gradient_accumulation_steps $gas \
     --num_epochs ${num_epochs} \
     --output_dir ${output_dir}
 }
