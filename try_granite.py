@@ -3,7 +3,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 device = "cuda" # or "cpu"
 model_path = "ibm-granite/granite-8b-code-base"
 model_path = "ibm-granite/granite-3.2-8b-instruct"
-model_path = "ibm-granite/granite-3b-code-base"
+#model_path = "ibm-granite/granite-3b-code-base"
 tokenizer = AutoTokenizer.from_pretrained(model_path)
 # drop device_map if running on CPU
 model = AutoModelForCausalLM.from_pretrained(model_path, device_map=device)
@@ -43,4 +43,5 @@ def print_linear_layer_names():
     for name in linear_layers:
         print(f"{name}")
 
-print_linear_layer_names()
+#print_linear_layer_names()
+print_model()
