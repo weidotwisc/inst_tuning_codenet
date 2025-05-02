@@ -20,9 +20,21 @@ def get_parser():
 
 
 def process_one_item(src_str:str, language:str, task:str):
-    pattern = r"^```"+re.escape(language)+r"\n(.*)\n```$"
-    if re.fullmatch(pattern, src_str, flags=re.DOTALL):
-        dst_str = re.sub(pattern, r'\1', src_str, flags=re.DOTALL)
+    # weiz 2025-05-02, the original regex
+    # pattern = r"^```"+re.escape(language)+r"\n(.*)\n```$"
+    # if re.fullmatch(pattern, src_str, flags=re.DOTALL):
+    #     dst_str = re.sub(pattern, r'\1', src_str, flags=re.DOTALL)
+    #     return dst_str
+    # else:
+    #     print("WARNING: pattern not found in ", src_str)
+    #     return src_str
+    
+    # weiz 2025-05-02 the updated regex such 
+    pattern = r"```"+re.escape(language)+r"\n(.*?)\n```" # two modifications for the pattern: (1) remove the starting and ending requirement ^ and $ (2) use(.*)? instead of (.*) to capture the first match instead of the longest possible match
+    match = re.search(pattern, src_str, flags=re.DOTALL | re.IGNORECASE) # Also notice we use re.search() instead of re.fullmatch() here to get the 1st match -- see match.group(1) below
+                                                                         # Also notice that I added re.IGNORECASE here, as base model predicts ```python  instead of ```Python (only) for CCG tasks
+    if match:
+        dst_str = match.group(1)
         return dst_str
     else:
         print("WARNING: pattern not found in ", src_str)

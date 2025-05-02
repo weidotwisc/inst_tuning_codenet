@@ -3,6 +3,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 device = "cuda" # or "cpu"
 model_path = "ibm-granite/granite-8b-code-base"
 model_path = "ibm-granite/granite-3.2-8b-instruct"
+model_path = "Qwen/Qwen3-0.6B"
 #model_path = "ibm-granite/granite-3b-code-base"
 tokenizer = AutoTokenizer.from_pretrained(model_path)
 # drop device_map if running on CPU
