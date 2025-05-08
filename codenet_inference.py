@@ -22,8 +22,8 @@ def get_parser():
     parser = argparse.ArgumentParser(description='CodeNet Inference')
     # model related arguments
     #parser.add_argument('--model', type=str, default="13B-F", help="7B | 7B-F | 13B | 13B-F | 70B | 70B-F ") # add support for 70B models
-    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-3b-code-base", help="ckpt path") # weiz 2023-09-29 ckpt
-    parser.add_argument('--max_new_tokens', type=int, default=256)
+    parser.add_argument('--ckpt', type=str, default="ibm-granite/granite-3b-code-base", help="ckpt path") # weiz 2024-09-29 ckpt
+    parser.add_argument('--max_new_tokens', type=int, default=1024) # weiz 2025-05-08, results show that 1024 is the best tradeoff among 256, 1024 and 2048
     # working directory
     parser.add_argument('--input_file', type=str, default=None, help="Input file")
     parser.add_argument('--output_file', type=str, default=None, help="Output file")
