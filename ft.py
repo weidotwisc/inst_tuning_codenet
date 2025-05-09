@@ -249,7 +249,7 @@ class JSONLWriter:
 
 def calculate_grad_norm(model):
     #total_norm_before = torch.norm(torch.stack([p.grad.norm() for p in model.parameters()]), 2)
-    eps = 1e-1
+    eps = 5e-1 # weiz 2025-05-09 Qwen3-0.6B seems to generate a larger discrepency
     total_norm = 0.0
     for name, p in model.named_parameters():
         if p.requires_grad and p.grad is not None: #and "lora" in name:
